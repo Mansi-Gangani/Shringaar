@@ -1,0 +1,233 @@
+# SHRINGAAR
+
+*Your style, beautifully yours.*
+
+A responsive, gender-neutral digital wardrobe and outfit styling web app: catalogue clothing, build outfits on a mannequin or as a flat-lay, get rule-based suggestions, plan the week and track what you wear.
+
+> **Status:** feature-complete and tested against a **local test server** (real SQL migrations and Row Level Security on local PostgreSQL, imitated Auth and Storage). It has **not yet been run against a Supabase Cloud project**. Follow [Supabase setup](#supabase-setup), then the [cloud checklist](#checks-to-run-on-your-supabase-project).
+
+## Contents
+
+- [Run locally](#run-locally)
+- [Supabase setup](#supabase-setup)
+- [Deployment](#deployment)
+- [Testing](#testing)
+- [Architecture](#architecture)
+- [Database and security](#database-and-security)
+- [Design system](#design-system)
+- [How features behave](#how-features-behave)
+- [Known limitations](#known-limitations)
+- [Troubleshooting](#troubleshooting)
+
+## Run locally
+
+Requirements: Node.js 22.12 or newer, and npm.
+
+```bash
+npm install
+cp .env.example .env      # Windows PowerShell: Copy-Item .env.example .env
+npm run dev               # http://localhost:5173
+```
+
+Without credentials the public pages work, and sign-in and app pages show a "Setup required" notice.
+
+## Supabase setup
+
+### 1. Create a project
+
+Sign up at <https://supabase.com/dashboard> and choose **New project**. Keep the database password somewhere safe. Dashboard labels below may change over time.
+
+### 2. Add the URL and public key
+
+In `.env`:
+
+```env
+VITE_SUPABASE_URL=https://YOUR-PROJECT-REF.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+VITE_CONTACT_EMAIL=            # optional, shown on the Contact page
+```
+
+- URL: **Project Settings → Data API**.
+- Key: **Project Settings → API Keys**, the *publishable* key. The legacy `anon` key also works through `VITE_SUPABASE_ANON_KEY`.
+- **Never** use a secret or `service_role` key. Everything starting with `VITE_` is visible in the browser, and the app refuses to start with a secret key.
+
+Restart `npm run dev` after editing `.env`.
+
+### 3. Apply the migrations
+
+With the Supabase CLI:
+
+```bash
+npx supabase init                       # once; keeps the existing supabase/migrations
+npx supabase login
+npx supabase link --project-ref YOUR-PROJECT-REF
+npx supabase db push
+```
+
+Or paste each file into the **SQL Editor** and run them **in this order**, once each:
+
+1. `supabase/migrations/20261130000001_schema.sql`: tables, constraints, indexes
+2. `supabase/migrations/20261130000002_functions.sql`: profile creation, wear counts, RPCs
+3. `supabase/migrations/20261130000003_security.sql`: Row Level Security and grants
+4. `supabase/migrations/20261130000004_storage.sql`: buckets and storage policies
+
+### 4. Storage buckets
+
+Migration 4 creates them. Confirm under **Storage** that all four exist and are **private**:
+
+| Bucket | Limit | Types |
+|---|---|---|
+| `wardrobe-images` | 5 MB | JPG, PNG, WEBP |
+| `mannequin-assets` | 3 MB | PNG |
+| `outfit-previews` | 3 MB | JPG, PNG, WEBP |
+| `profile-avatars` | 2 MB | JPG, PNG, WEBP |
+
+Files are stored under `<user id>/…` and shown through signed URLs that last one hour.
+
+### 5. Authentication URLs
+
+Under **Authentication → URL Configuration**:
+
+- **Site URL:** `http://localhost:5173` while developing, your live URL after deploying.
+- **Redirect URLs:** add `http://localhost:5173/**` and `https://YOUR-DOMAIN/**`.
+
+Under **Authentication → Sign In / Providers → Email**, keep email confirmation on and set the minimum password length to 8.
+
+### 6. Email delivery (important)
+
+Supabase's built-in email service [only delivers to members of your Supabase organization](https://supabase.com/docs/guides/auth/auth-smtp) and is limited to a few messages per hour (2 when this was written). Sign-up with any other address fails with "Email address not authorized".
+
+- To try the app, register with your own Supabase account email.
+- Before real users join, configure **custom SMTP** in the Authentication settings.
+
+Open verification and password-reset links **in the same browser** that requested them (the app uses the PKCE flow).
+
+### 7. Google sign-in
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and configure the OAuth consent screen.
+2. Create an **OAuth client ID** of type *Web application*.
+3. Authorised JavaScript origins: `http://localhost:5173` and your live URL.
+4. Authorised redirect URI: `https://YOUR-PROJECT-REF.supabase.co/auth/v1/callback`.
+5. In Supabase, open **Authentication → Sign In / Providers → Google**, enable it and paste the client ID and secret. The secret stays in Supabase, never in `.env`.
+
+Until this is done, "Continue with Google" will return an error.
+
+### 8. Sample data (development only)
+
+Register in the app, put your email into `supabase/seed.sql`, and run it in the SQL Editor. It adds six items named `[Sample] …`. They have no photos until you upload some. Never run it on production.
+
+## Deployment
+
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the host's environment variables **before** building, because Vite embeds them at build time.
+
+**Vercel:** push the folder to a Git repository, import it, keep the *Vite* preset (build `npm run build`, output `dist`) and deploy. `vercel.json` handles client-side routes.
+
+**Netlify:** import the repository. `netlify.toml` sets the build and `public/_redirects` handles routes.
+
+Select Node 22 on the host. After the first deploy, add the live URL to Supabase's Site URL and Redirect URLs and to the Google OAuth origins.
+
+## Testing
+
+| Command | What it checks | Needs |
+|---|---|---|
+| `npm run typecheck` | TypeScript | Node |
+| `npm run lint` | ESLint | Node |
+| `npm test` | 13 unit tests: colour rules, recommendations, composition geometry, statistics, validation | Node |
+| `npm run test:db` | 39 checks of constraints, RLS, storage policies and RPCs | PostgreSQL 16, bash |
+| `npm run test:e2e` | 25 browser workflows at several screen sizes | PostgreSQL 16, bash, Playwright Chromium |
+| `npm run build` | Typecheck and production build | Node |
+
+`test:db` and `test:e2e` are written for Linux (use WSL on Windows). They start a throwaway database on port 54329 and never touch your Supabase project. Before the first browser run: `npx playwright install chromium`. Set `PG_BIN` if PostgreSQL's binaries are not in the default location.
+
+The test server in `tests/harness/` imitates only the Supabase calls this app makes. Passing tests show the app logic and SQL rules work; they do not prove behaviour on Supabase Cloud.
+
+### Checks to run on your Supabase project
+
+- [ ] Register, receive the email, verify, log in
+- [ ] Refresh the page and stay signed in; log out
+- [ ] Reset your password by email
+- [ ] Sign in with Google
+- [ ] Add an item with a photo, edit it, search for it, delete it
+- [ ] Upload an avatar and a custom mannequin PNG
+- [ ] Save a flat-lay, reopen it on a phone and compare the layout
+- [ ] Plan an outfit, mark it worn, check Statistics
+- [ ] With a second account, open the first account's item URL: it must say "Item not found"
+- [ ] In **Advisors → Security**, review any warnings
+- [ ] Delete a test account from Settings
+
+## Architecture
+
+React 19, Vite, TypeScript, Tailwind CSS 4, shadcn-style components on Radix UI, Lucide, TanStack Query, Zustand, React Hook Form with Zod, React Router, React Konva, Recharts and Supabase JS.
+
+```text
+src/
+  components/   common, layout, ui, wardrobe, outfit-studio, planner
+  pages/        public, auth, dashboard, wardrobe, studio, outfits,
+                planner, recommendations, statistics, profile
+  features/     authentication, outfit-studio (geometry and rendering)
+  services/     supabase client, data access, recommendations, analytics
+  store/        Zustand stores (UI state only)
+  hooks/        TanStack Query hooks
+  schemas/ types/ constants/ utils/
+supabase/       migrations, seed.sql
+public/         logo, mannequin artwork
+scripts/        asset generation, logo preparation
+tests/          unit, db, e2e, harness
+```
+
+Pages call hooks, hooks call services, and only services talk to Supabase. Server data lives in TanStack Query; Zustand holds interface state such as the theme and editor history.
+
+## Database and security
+
+Tables: `profiles`, `user_preferences`, `wardrobe_items`, `outfits`, `outfit_items`, `planner_entries`, `wear_logs`, `wear_log_items`.
+
+- Row Level Security is enabled on every table and on stored files.
+- Composite foreign keys on `(id, user_id)` make it impossible for an outfit, plan or wear log to reference another user's data.
+- Column grants stop the browser from setting wear counts, ids or timestamps.
+- Wear logs are created only by `mark_outfit_worn`. Saving or planning an outfit never counts as wearing it.
+- `save_outfit` writes an outfit and its items in one transaction.
+- One planned outfit per day. One wear record per outfit per day.
+- Flat-lay positions are stored as fractions of the canvas, so layouts survive any screen size.
+
+## Design system
+
+All colours are tokens in `src/index.css`. The light theme is sampled from the logo: champagne `#F7E7CE`, hanger `#CF9853`, navy `#1F3A56`. These replace the brief's fallback accent because the logo is the primary reference; some text colours are darkened for contrast. Dark mode places the logo on its champagne backdrop so the black lettering stays readable. `scripts/prepare-logo.py` only removes the backdrop and trims margins; the original file is kept beside it. Typography is Inter.
+
+## How features behave
+
+**Mannequin.** An illustrated preview, not a fitting and not AI try-on. An item appears only if it has either a built-in template (tinted with its primary colour) or your own transparent 600 × 1200 PNG. Leggings and cardigans have no built-in template. Photos are never placed on the mannequin.
+
+**Suggestions.** No AI service. A complete look needs footwear plus either a top and bottom or a one-piece. Items must carry the chosen occasion; items without season tags count as all-season. Colour rules use primary colours:
+
+| Scheme | Rule |
+|---|---|
+| Neutral | Only black, white, grey, beige, cream, brown, navy or silver |
+| Monochromatic | One colour, or all non-neutrals in one family |
+| Warm / Cool | All non-neutrals share that temperature |
+| Analogous | Different non-neutral hues within 90° |
+| Complementary | Two hue groups 150–180° apart |
+
+Combinations matching no rule are not suggested. Preferred colours and less-worn pieces rank higher.
+
+**Deleting.** Deleting a clothing item removes it from outfits and wear records; an existing outfit preview image keeps showing it until the outfit is saved again. Deleting an outfit removes its plans but keeps wear history.
+
+## Known limitations
+
+- Not yet verified on Supabase Cloud, Google OAuth, real email delivery, Vercel or Netlify.
+- Browser tests run in Chromium only; touch gestures have not been tested on a physical phone.
+- No formal accessibility audit or screen-reader test.
+- Statistics, suggestions and the outfit list load all of a user's rows; very large collections would benefit from server-side aggregation.
+- The Contact page shows an email address only; there is no contact form.
+- Privacy Policy and Terms are plain starting text and need review before public launch.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| "Setup required" | Fill in `.env` and restart the dev server |
+| "Email address not authorized" | See [Email delivery](#6-email-delivery-important) |
+| Email link says invalid or expired | Request a new one and open it in the same browser |
+| `relation … does not exist` | Apply all four migrations in order |
+| Images fail to upload | Check the four buckets and migration 4 |
+| Google sign-in error | Recheck the redirect URI and enable the provider |
+| 404 on refresh after deploying | Make sure `vercel.json` or `_redirects` was deployed |

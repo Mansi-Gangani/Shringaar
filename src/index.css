@@ -1,0 +1,77 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens. Change colours here only. Light accents are sampled from the logo:
+   champagne backdrop #F7E7CE, hanger #CF9853, navy hook #1F3A56. */
+:root {
+  --bg: #fbf6ee;
+  --bg-2: #ffffff;
+  --fg: #1f1c19;
+  --fg-muted: #6a635b;
+  --accent: #cf9853;
+  --accent-fg: #1f160a;
+  --accent-text: #865618;
+  --accent-soft: #f7e7ce;
+  --navy: #1f3a56;
+  --border: #eadfce;
+  --card: #ffffff;
+  --input: #f5eee2;
+  --success: #2f7455;
+  --error: #ac423b;
+  --warning: #8f601d;
+  --ring: #1f3a56;
+  --logo-plate: transparent;
+  color-scheme: light;
+}
+.dark {
+  --bg: #171717;
+  --bg-2: #202020;
+  --fg: #f5f0e8;
+  --fg-muted: #aaa39a;
+  --accent: #dcae72;
+  --accent-fg: #1f160a;
+  --accent-text: #e3bd88;
+  --accent-soft: #3a2f21;
+  --navy: #9fc0e0;
+  --border: #38342f;
+  --card: #242321;
+  --input: #2b2926;
+  --success: #75b798;
+  --error: #e27d75;
+  --warning: #d5a65f;
+  --ring: #dcae72;
+  /* The logo has black lettering, so dark mode places it on its original champagne. */
+  --logo-plate: #f7e7ce;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-fg: var(--fg);
+  --color-muted: var(--fg-muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-navy: var(--navy);
+  --color-border: var(--border);
+  --color-card: var(--card);
+  --color-input: var(--input);
+  --color-success: var(--success);
+  --color-error: var(--error);
+  --color-warning: var(--warning);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  body { @apply bg-bg text-fg font-sans antialiased; }
+  h1, h2, h3 { @apply tracking-tight; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  button:not(:disabled), select, summary, [role='button'] { cursor: pointer; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

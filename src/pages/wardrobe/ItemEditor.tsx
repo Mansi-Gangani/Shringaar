@@ -1,0 +1,141 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useEffect, useMemo, useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
+import { Link, useNavigate, useParams } from 'react-router'
+import { Shirt } from 'lucide-react'
+import { EmptyState, PageHeader, QueryView } from '@/components/common/states'
+import { StorageImage } from '@/components/common/StorageImage'
+import { Button } from '@/components/ui/button'
+import { ChipGroup } from '@/components/ui/chips'
+import { Field, Input, Select, Textarea } from '@/components/ui/field'
+import { ImageDropzone } from '@/components/wardrobe/ImageDropzone'
+import { MannequinAssetField, type AssetChoice } from '@/components/wardrobe/MannequinAssetField'
+import { COLORS, COLOR_KEYS, type ColorKey } from '@/constants/colors'
+import { BUILTIN_TEMPLATES } from '@/constants/mannequin'
+import { CATEGORIES, CATEGORY_KEYS, OCCASIONS, SEASONS, subcategoriesOf } from '@/constants/wardrobe'
+import { useAction, useItem } from '@/hooks/queries'
+import { wardrobeItemSchema, type WardrobeItemValues } from '@/schemas'
+import { removeFiles, uploadImage } from '@/services/storage.service'
+import { createItem, updateItem } from '@/services/wardrobe.service'
+import { useUserId } from '@/store/auth.store'
+import type { WardrobeItem } from '@/types'
+import { optimizeImage } from '@/utils/image'
+
+function ItemForm({ item }: { item?: WardrobeItem }) {
+  const uid = useUserId()
+  const navigate = useNavigate()
+  const [file, setFile] = useState<File | null>(null)
+  const [imageError, setImageError] = useState<string | null>(null)
+  const [progress, setProgress] = useState<number | null>(null)
+  const saved = item?.mannequin_asset_url
+  const [asset, setAsset] = useState<AssetChoice>(!saved ? { kind: 'none' } : saved.startsWith('builtin:') ? { kind: 'builtin' } : { kind: 'custom', file: null })
+  const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
+  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl) }, [previewUrl])
+
+  const form = useForm<WardrobeItemValues>({
+    resolver: zodResolver(wardrobeItemSchema),
+    defaultValues: {
+      name: item?.name ?? '', category: item?.category, subcategory: item?.subcategory ?? '',
+      primary_color: item?.primary_color ?? '', secondary_color: item?.secondary_color ?? '',
+      occasions: item?.occasions ?? [], seasons: item?.seasons ?? [], description: item?.description ?? '',
+    },
+  })
+  const { errors } = form.formState
+  const [category, subcategory, occasions, seasons] = useWatch({ control: form.control, name: ['category', 'subcategory', 'occasions', 'seasons'] })
+
+  const save = useAction(async (v: WardrobeItemValues) => {
+    const uploaded: { image?: string; asset?: string } = {}
+    try {
+      if (file) {
+        setProgress(0)
+        uploaded.image = await uploadImage('wardrobe-images', uid, await optimizeImage(file), setProgress)
+      }
+      let mannequin: string | null = null
+      if (asset.kind === 'builtin' && BUILTIN_TEMPLATES[v.subcategory]) mannequin = `builtin:${BUILTIN_TEMPLATES[v.subcategory]}`
+      if (asset.kind === 'custom') {
+        if (asset.file) mannequin = uploaded.asset = await uploadImage('mannequin-assets', uid, asset.file)
+        else mannequin = saved && !saved.startsWith('builtin:') ? saved : null
+      }
+      const input = {
+        ...v, name: v.name.trim(), primary_color: v.primary_color as ColorKey,
+        secondary_color: (v.secondary_color || null) as ColorKey | null,
+        description: v.description.trim() || null, image_url: uploaded.image ?? item!.image_url, mannequin_asset_url: mannequin,
+      }
+      const result = item ? await updateItem(item.id, input) : await createItem(uid, input)
+      if (item && uploaded.image) await removeFiles('wardrobe-images', [item.image_url])
+      if (saved && saved !== mannequin) await removeFiles('mannequin-assets', [saved])
+      return result
+    } catch (e) {
+      // Do not leave orphaned files behind when the database write fails.
+      await removeFiles('wardrobe-images', [uploaded.image])
+      await removeFiles('mannequin-assets', [uploaded.asset])
+      throw e
+    } finally {
+      setProgress(null)
+    }
+  }, { success: item ? 'Item updated' : 'Item added to your wardrobe', refresh: ['items'], onDone: (r) => navigate(`/app/wardrobe/${r.id}`) })
+
+  const submit = form.handleSubmit((v) => {
+    if (!file && !item) { setImageError('Add a photo of this item.'); return }
+    if (asset.kind === 'custom' && !asset.file && !(saved && !saved.startsWith('builtin:'))) { setImageError('Choose your custom mannequin PNG, or change the mannequin option.'); return }
+    setImageError(null)
+    save.mutate(v)
+  }, () => { if (!file && !item) setImageError('Add a photo of this item.') })
+
+  return (
+    <form noValidate onSubmit={submit} className="grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="space-y-4">
+        <ImageDropzone onFile={setFile} error={imageError} onError={setImageError}
+          preview={previewUrl ? <img src={previewUrl} alt="Selected clothing preview" className="size-full object-contain" />
+            : item ? <StorageImage bucket="wardrobe-images" path={item.image_url} alt={item.name} className="size-full" /> : null} />
+        {progress !== null && (
+          <div>
+            <progress max={100} value={progress} className="h-2 w-full accent-(--accent)" aria-label="Upload progress" />
+            <p role="status" className="text-xs text-muted">{progress < 100 ? `Uploading… ${progress}%` : 'Saving…'}</p>
+          </div>
+        )}
+        <MannequinAssetField subcategory={subcategory} value={asset} onChange={setAsset} hasSavedCustom={!!saved && !saved.startsWith('builtin:')} />
+      </div>
+      <div className="space-y-4">
+        <Field label="Name" error={errors.name?.message}><Input maxLength={80} placeholder="e.g. Indigo linen shirt" {...form.register('name')} /></Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Category" error={errors.category?.message}>
+            <Select {...form.register('category', { onChange: () => { form.setValue('subcategory', ''); if (asset.kind === 'builtin') setAsset({ kind: 'none' }) } })}>
+              <option value="">Choose…</option>{CATEGORY_KEYS.map((c) => <option key={c} value={c}>{CATEGORIES[c].label}</option>)}
+            </Select>
+          </Field>
+          <Field label="Subcategory" error={errors.subcategory?.message}>
+            {/* Re-mounts when options change so the saved value is selected. */}
+            <Select key={category ?? 'none'} disabled={!category} {...form.register('subcategory')}>
+              <option value="">Choose…</option>{category && subcategoriesOf(category).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </Select>
+          </Field>
+          <Field label="Primary colour" error={errors.primary_color?.message}>
+            <Select {...form.register('primary_color')}><option value="">Choose…</option>{COLOR_KEYS.map((c) => <option key={c} value={c}>{COLORS[c].label}</option>)}</Select>
+          </Field>
+          <Field label="Secondary colour (optional)">
+            <Select {...form.register('secondary_color')}><option value="">None</option>{COLOR_KEYS.map((c) => <option key={c} value={c}>{COLORS[c].label}</option>)}</Select>
+          </Field>
+        </div>
+        <ChipGroup legend="Occasions" options={OCCASIONS} value={occasions} onChange={(v) => form.setValue('occasions', v)} />
+        <ChipGroup legend="Seasons (leave empty for all-season)" options={SEASONS} value={seasons} onChange={(v) => form.setValue('seasons', v)} />
+        <Field label="Description (optional)" error={errors.description?.message}><Textarea maxLength={500} {...form.register('description')} /></Field>
+        <div className="flex gap-2">
+          <Button type="submit" loading={save.isPending}>{item ? 'Save changes' : 'Save item'}</Button>
+          <Button asChild variant="outline"><Link to={item ? `/app/wardrobe/${item.id}` : '/app/wardrobe'}>Cancel</Link></Button>
+        </div>
+      </div>
+    </form>
+  )
+}
+
+export const AddItem = () => (<><PageHeader title="Add Clothing" description="Upload a photo and describe the piece." /><ItemForm /></>)
+export function EditItem() {
+  const query = useItem(useParams().id!)
+  return (
+    <>
+      <PageHeader title="Edit Clothing" />
+      <QueryView query={query}>{(item) => (item ? <ItemForm key={item.id} item={item} /> : <EmptyState icon={Shirt} title="Item not found" message="It may have been deleted." />)}</QueryView>
+    </>
+  )
+}
