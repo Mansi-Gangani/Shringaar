@@ -12,8 +12,8 @@ import { ImageDropzone } from '@/components/wardrobe/ImageDropzone'
 import { MannequinAssetField, type AssetChoice } from '@/components/wardrobe/MannequinAssetField'
 import { COLORS, COLOR_KEYS, type ColorKey } from '@/constants/colors'
 import { BUILTIN_TEMPLATES } from '@/constants/mannequin'
-import { CATEGORIES, CATEGORY_KEYS, OCCASIONS, SEASONS, subcategoriesOf } from '@/constants/wardrobe'
-import { useAction, useItem } from '@/hooks/queries'
+import { CATEGORIES, CATEGORY_KEYS, OCCASIONS, SEASONS, splitSubcategories, subcategoriesOf } from '@/constants/wardrobe'
+import { useAction, useItem, useProfile } from '@/hooks/queries'
 import { wardrobeItemSchema, type WardrobeItemValues } from '@/schemas'
 import { removeFiles, uploadImage } from '@/services/storage.service'
 import { createItem, updateItem } from '@/services/wardrobe.service'
@@ -27,6 +27,7 @@ function ItemForm({ item }: { item?: WardrobeItem }) {
   const [file, setFile] = useState<File | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
+  const profile = useProfile()
   const saved = item?.mannequin_asset_url
   const [asset, setAsset] = useState<AssetChoice>(!saved ? { kind: 'none' } : saved.startsWith('builtin:') ? { kind: 'builtin' } : { kind: 'custom', file: null })
   const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
@@ -107,7 +108,12 @@ function ItemForm({ item }: { item?: WardrobeItem }) {
           <Field label="Subcategory" error={errors.subcategory?.message}>
             {/* Re-mounts when options change so the saved value is selected. */}
             <Select key={category ?? 'none'} disabled={!category} {...form.register('subcategory')}>
-              <option value="">Choose…</option>{category && subcategoriesOf(category).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              <option value="">Choose…</option>
+              {category && (() => {
+                const [first, rest] = splitSubcategories(subcategoriesOf(category), profile.data?.style_category)
+                const opt = ([v, l]: [string, string]) => <option key={v} value={v}>{l}</option>
+                return rest.length ? <><optgroup label="For your style">{first.map(opt)}</optgroup><optgroup label="More options">{rest.map(opt)}</optgroup></> : first.map(opt)
+              })()}
             </Select>
           </Field>
           <Field label="Primary colour" error={errors.primary_color?.message}>

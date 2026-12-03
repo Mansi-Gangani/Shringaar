@@ -5,7 +5,7 @@ import type { Category, Occasion, Season } from '@/constants/wardrobe'
 export type ThemeMode = 'light' | 'dark' | 'system'
 export type EditorMode = 'mannequin' | 'flatlay'
 
-export interface Profile { id: string; full_name: string; avatar_url: string | null; preferred_style: string | null; created_at: string; updated_at: string }
+export interface Profile { id: string; full_name: string; avatar_url: string | null; preferred_style: string | null; style_category: StyleCategory | null; created_at: string; updated_at: string }
 export interface UserPreferences { id: string; user_id: string; theme: ThemeMode; preferred_colors: ColorKey[]; preferred_occasions: Occasion[] }
 
 export interface WardrobeItem {
@@ -25,3 +25,5 @@ export interface OutfitWithItems extends Outfit { items: OutfitItem[] }
 export interface PlannerEntry { id: string; user_id: string; outfit_id: string; planned_date: string; note: string | null }
 export interface WearLog { id: string; outfit_id: string | null; outfit_title: string; worn_date: string; created_at: string }
 export interface WearLogItem { wear_log_id: string; wardrobe_item_id: string }
+
+export type StyleCategory = 'male' | 'female' | 'any'

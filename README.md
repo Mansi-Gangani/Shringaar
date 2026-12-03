@@ -70,6 +70,7 @@ Or paste each file into the **SQL Editor** and run them **in this order**, once 
 2. `supabase/migrations/20261130000002_functions.sql`: profile creation, wear counts, RPCs
 3. `supabase/migrations/20261130000003_security.sql`: Row Level Security and grants
 4. `supabase/migrations/20261130000004_storage.sql`: buckets and storage policies
+5. `supabase/migrations/20261203000005_style_category.sql`: optional style category on profiles
 
 ### 4. Storage buckets
 
@@ -132,9 +133,9 @@ Select Node 22 on the host. After the first deploy, add the live URL to Supabase
 |---|---|---|
 | `npm run typecheck` | TypeScript | Node |
 | `npm run lint` | ESLint | Node |
-| `npm test` | 13 unit tests: colour rules, recommendations, composition geometry, statistics, validation | Node |
-| `npm run test:db` | 39 checks of constraints, RLS, storage policies and RPCs | PostgreSQL 16, bash |
-| `npm run test:e2e` | 25 browser workflows at several screen sizes | PostgreSQL 16, bash, Playwright Chromium |
+| `npm test` | 16 unit tests: colour rules, recommendations, composition geometry, statistics, validation | Node |
+| `npm run test:db` | 44 checks of constraints, RLS, storage policies and RPCs | PostgreSQL 16, bash |
+| `npm run test:e2e` | 26 browser workflows at several screen sizes | PostgreSQL 16, bash, Playwright Chromium |
 | `npm run build` | Typecheck and production build | Node |
 
 `test:db` and `test:e2e` are written for Linux (use WSL on Windows). They start a throwaway database on port 54329 and never touch your Supabase project. Before the first browser run: `npx playwright install chromium`. Set `PG_BIN` if PostgreSQL's binaries are not in the default location.
@@ -209,6 +210,8 @@ All colours are tokens in `src/index.css`. The light theme is sampled from the l
 
 Combinations matching no rule are not suggested. Preferred colours and less-worn pieces rank higher.
 
+**Style category.** An optional question (Dashboard, then Profile) with Womenswear, Menswear or No preference. It only lists matching subcategories first in the item form and filters, and ranks suggestions slightly lower when they use items from the other section. Nothing is hidden or blocked, and it can be left unanswered or changed any time.
+
 **Deleting.** Deleting a clothing item removes it from outfits and wear records; an existing outfit preview image keeps showing it until the outfit is saved again. Deleting an outfit removes its plans but keeps wear history.
 
 ## Known limitations
@@ -227,7 +230,7 @@ Combinations matching no rule are not suggested. Preferred colours and less-worn
 | "Setup required" | Fill in `.env` and restart the dev server |
 | "Email address not authorized" | See [Email delivery](#6-email-delivery-important) |
 | Email link says invalid or expired | Request a new one and open it in the same browser |
-| `relation … does not exist` | Apply all four migrations in order |
+| `relation … does not exist` | Apply all five migrations in order |
 | Images fail to upload | Check the four buckets and migration 4 |
 | Google sign-in error | Recheck the redirect URI and enable the provider |
 | 404 on refresh after deploying | Make sure `vercel.json` or `_redirects` was deployed |

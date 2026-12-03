@@ -82,9 +82,18 @@ set request.jwt.claims = '';
 select t.fails('select * from public.wardrobe_items', 'anonymous cannot read tables');
 select t.fails('select public.delete_own_account()', 'anonymous cannot call RPCs');
 
--- ---------- deletion behaviour ----------
+-- ---------- style category ----------
 set role authenticated;
 set request.jwt.claims = '{"sub":"aaaaaaaa-0000-0000-0000-000000000001"}';
+select t.ok((select style_category is null from public.profiles where id='aaaaaaaa-0000-0000-0000-000000000001'), 'style category starts unanswered');
+select t.ok(t.rows($q$update public.profiles set style_category='female' where id='aaaaaaaa-0000-0000-0000-000000000001'$q$)=1, 'user can set own style category');
+select t.ok(t.rows($q$update public.profiles set style_category=null where id='aaaaaaaa-0000-0000-0000-000000000001'$q$)=1, 'user can clear own style category');
+select t.fails($q$update public.profiles set style_category='robot' where id='aaaaaaaa-0000-0000-0000-000000000001'$q$, 'invalid style category rejected');
+set request.jwt.claims = '{"sub":"bbbbbbbb-0000-0000-0000-000000000002"}';
+select t.ok(t.rows($q$update public.profiles set style_category='male' where id='aaaaaaaa-0000-0000-0000-000000000001'$q$)=0, 'B cannot change A style category');
+set request.jwt.claims = '{"sub":"aaaaaaaa-0000-0000-0000-000000000001"}';
+
+-- ---------- deletion behaviour ----------
 delete from public.outfits;
 select t.ok((select count(*) from public.planner_entries)=0, 'deleting outfit removes its plans');
 select t.ok((select count(*) from public.wear_logs where outfit_id is null and outfit_title='Look A')=1, 'wear history survives outfit deletion');

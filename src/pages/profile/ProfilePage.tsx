@@ -9,8 +9,8 @@ import { StorageImage } from '@/components/common/StorageImage'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ChipGroup, ColorMultiPicker } from '@/components/ui/chips'
-import { Field, Input, Textarea } from '@/components/ui/field'
-import { OCCASIONS } from '@/constants/wardrobe'
+import { Field, Input, Select, Textarea } from '@/components/ui/field'
+import { OCCASIONS, STYLE_CATEGORIES } from '@/constants/wardrobe'
 import { useAction, usePreferences, useProfile } from '@/hooks/queries'
 import { profileSchema, validateImageFile } from '@/schemas'
 import { changeAvatar, updatePreferences, updateProfile } from '@/services/profile.service'
@@ -20,10 +20,10 @@ import { optimizeImage } from '@/utils/image'
 
 function Forms({ profile, prefs }: { profile: Profile; prefs: UserPreferences }) {
   const email = useAuth((s) => s.session?.user.email)
-  const form = useForm<z.infer<typeof profileSchema>>({ resolver: zodResolver(profileSchema), defaultValues: { full_name: profile.full_name, preferred_style: profile.preferred_style ?? '' } })
+  const form = useForm<z.infer<typeof profileSchema>>({ resolver: zodResolver(profileSchema), defaultValues: { full_name: profile.full_name, preferred_style: profile.preferred_style ?? '', style_category: profile.style_category ?? '' } })
   const [colors, setColors] = useState(prefs.preferred_colors)
   const [occasions, setOccasions] = useState(prefs.preferred_occasions)
-  const saveProfile = useAction((v: z.infer<typeof profileSchema>) => updateProfile(profile.id, { full_name: v.full_name.trim(), preferred_style: v.preferred_style.trim() || null }), { success: 'Profile saved', refresh: ['profile'] })
+  const saveProfile = useAction((v: z.infer<typeof profileSchema>) => updateProfile(profile.id, { full_name: v.full_name.trim(), preferred_style: v.preferred_style.trim() || null, style_category: v.style_category || null }), { success: 'Profile saved', refresh: ['profile'] })
   const avatar = useAction(async (file: File) => changeAvatar(profile.id, await optimizeImage(file, 512), profile.avatar_url), { success: 'Avatar updated', refresh: ['profile'] })
   const savePrefs = useAction(() => updatePreferences(profile.id, { preferred_colors: colors, preferred_occasions: occasions }), { success: 'Preferences saved', refresh: ['preferences'] })
   const { errors } = form.formState
@@ -48,6 +48,13 @@ function Forms({ profile, prefs }: { profile: Profile; prefs: UserPreferences })
         <form noValidate className="space-y-4" onSubmit={form.handleSubmit((v) => saveProfile.mutate(v))}>
           <Field label="Full name" error={errors.full_name?.message}><Input autoComplete="name" {...form.register('full_name')} /></Field>
           <Field label="Your style, in your words" error={errors.preferred_style?.message}><Textarea maxLength={300} placeholder="e.g. Relaxed silhouettes, earthy tones" {...form.register('preferred_style')} /></Field>
+          <Field label="Style category (optional)" error={errors.style_category?.message}>
+            <Select {...form.register('style_category')}>
+              <option value="">Not chosen yet</option>
+              {STYLE_CATEGORIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </Select>
+          </Field>
+          <p className="-mt-2 text-xs text-muted">Only used to list matching options first. Nothing is ever hidden, and you can change this any time.</p>
           <Button type="submit" loading={saveProfile.isPending}>Save profile</Button>
         </form>
       </Card>

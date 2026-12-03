@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { describe, expect, it } from 'vitest'
 import { BUILTIN_TEMPLATES, slotFor } from '@/constants/mannequin'
-import { CATEGORIES, CATEGORY_KEYS } from '@/constants/wardrobe'
+import { CATEGORIES, CATEGORY_KEYS, splitSubcategories, subcategoriesOf } from '@/constants/wardrobe'
 import { addPlacement, equip, fromPixels, moveLayer, placementsToSelection, selectionToPlacements, toPixels } from '@/features/outfit-studio/composition'
 import { validateImageFile, wardrobeItemSchema } from '@/schemas'
 import { computeStatistics } from '@/services/analytics.service'
@@ -63,6 +63,30 @@ describe('recommendations', () => {
   it('explains what is missing', () => {
     expect(recommend(wardrobe, { occasion: 'office', season: '', scheme: '' }).reason).toMatch(/footwear/)
     expect(recommend([], { occasion: '', season: '', scheme: '' }).suggestions).toEqual([])
+  })
+})
+
+describe('style category', () => {
+  const wardrobe = [
+    item({ id: 'top' }), item({ id: 'shoe', category: 'footwear', subcategory: 'sneakers' }),
+    item({ id: 'bottom', category: 'bottoms', subcategory: 'jeans', primary_color: 'blue' }),
+    item({ id: 'skirt', category: 'bottoms', subcategory: 'skirts', primary_color: 'blue' }),
+  ]
+  const first = (style: 'male' | 'female' | 'any' | null) => recommend(wardrobe, { occasion: '', season: '', scheme: '', count: 1, styleCategory: style, random: rng() }).suggestions[0].items.map((i) => i.id)
+  it('ranks matching items first but never removes the others', () => {
+    expect(first('male')).toContain('bottom')
+    expect(recommend(wardrobe, { occasion: '', season: '', scheme: '', count: 10, styleCategory: 'male' }).suggestions.some((s) => s.items.some((i) => i.id === 'skirt'))).toBe(true)
+  })
+  it('is neutral when unset or no preference', () => {
+    expect(first(null)).toEqual(first('any'))
+  })
+  it('splits subcategories without dropping any', () => {
+    const all = subcategoriesOf('bottoms')
+    const [a, b] = splitSubcategories(all, 'male')
+    expect([...a, ...b].length).toBe(all.length)
+    expect(b.map(([v]) => v)).toContain('skirts')
+    expect(splitSubcategories(all, 'any')).toEqual([all, []])
+    expect(splitSubcategories(all, null)).toEqual([all, []])
   })
 })
 

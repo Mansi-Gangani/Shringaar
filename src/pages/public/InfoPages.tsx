@@ -35,7 +35,7 @@ export function Contact() {
 export const Privacy = () => (
   <Page title="Privacy Policy">
     <h2>What is stored</h2>
-    <p>Your email address and sign-in details; your name, avatar and style preferences; the clothing photos and details you add; and your outfits, plans and wear history.</p>
+    <p>Your email address and sign-in details; your name, avatar and style preferences, including an optional style category (womenswear, menswear or no preference) that only changes the order of lists and suggestions; the clothing photos and details you add; and your outfits, plans and wear history.</p>
     <h2>Where it is stored</h2>
     <p>Data is held in a Supabase project (database, authentication and file storage) run by the operator of this installation. If you sign in with Google, Google shares your basic profile and email address.</p>
     <h2>Who can see it</h2>

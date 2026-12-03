@@ -1,5 +1,5 @@
 import { CalendarPlus, Plus, Shirt, Sparkles, SquarePen } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { OutfitCard } from '@/components/common/OutfitCard'
 import { ErrorState, PageLoader } from '@/components/common/states'
@@ -8,8 +8,9 @@ import { SuggestionCard } from '@/components/common/SuggestionCard'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ItemCard } from '@/components/wardrobe/ItemCard'
-import { titleCase } from '@/constants/wardrobe'
-import { useAllItems, useOutfits, usePlanner, usePreferences, useProfile } from '@/hooks/queries'
+import { STYLE_CATEGORIES, titleCase } from '@/constants/wardrobe'
+import { useAction, useAllItems, useOutfits, usePlanner, usePreferences, useProfile } from '@/hooks/queries'
+import { updateProfile } from '@/services/profile.service'
 import { recommend } from '@/services/recommendation.service'
 import { addDays, formatDate, todayISO, weekDays } from '@/utils/date'
 
@@ -17,6 +18,24 @@ const Section = ({ title, to, link, children }: { title: string; to: string; lin
   <section className="mt-8"><div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">{title}</h2><Link to={to} className="text-sm font-semibold text-accent-text">{link}</Link></div>{children}</section>
 )
 const Nothing = ({ children }: { children: ReactNode }) => <p className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted">{children}</p>
+const DISMISS_KEY = 'shringaar-style-prompt-dismissed'
+const dismissed = () => { try { return sessionStorage.getItem(DISMISS_KEY) === '1' } catch { return false } }
+/** One-time optional question; "No preference" counts as an answer so it is not asked again. */
+function StylePrompt({ userId }: { userId: string }) {
+  const [hidden, setHidden] = useState(dismissed)
+  const save = useAction((v: 'male' | 'female' | 'any') => updateProfile(userId, { style_category: v }), { success: 'Saved. You can change this on your profile.', refresh: ['profile'] })
+  if (hidden) return null
+  return (
+    <Card className="mt-4" role="region" aria-label="Style category question">
+      <h2 className="font-semibold">Which section should we show first?</h2>
+      <p className="mt-1 text-sm text-muted">Optional. This only puts matching options first in lists and suggestions. Nothing is hidden, and you can change it on your profile.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {STYLE_CATEGORIES.map(([v, l]) => <Button key={v} variant="outline" disabled={save.isPending} onClick={() => save.mutate(v)}>{l}</Button>)}
+        <Button variant="ghost" onClick={() => { try { sessionStorage.setItem(DISMISS_KEY, '1') } catch { /* private mode */ } setHidden(true) }}>Not now</Button>
+      </div>
+    </Card>
+  )
+}
 /** Stable pseudo-random sequence so today's suggestion does not change on every render. */
 function seeded(text: string) {
   let h = [...text].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)
@@ -29,7 +48,7 @@ export function Dashboard() {
   const profile = useProfile(), prefs = usePreferences(), items = useAllItems(), outfits = useOutfits()
   const plans = usePlanner(week[0], addDays(today, 14))
   // Deterministic for the day, so it stays stable between renders.
-  const suggestion = items.data ? recommend(items.data, { occasion: '', season: '', scheme: '', preferredColors: prefs.data?.preferred_colors, count: 1, random: seeded(today) }) : null
+  const suggestion = items.data ? recommend(items.data, { occasion: '', season: '', scheme: '', preferredColors: prefs.data?.preferred_colors, styleCategory: profile.data?.style_category, count: 1, random: seeded(today) }) : null
   const error = profile.error ?? items.error ?? outfits.error ?? plans.error
   if (!profile.data || !items.data || !outfits.data || !plans.data) {
     return error ? <ErrorState error={error} onRetry={() => { void profile.refetch(); void items.refetch(); void outfits.refetch(); void plans.refetch() }} /> : <PageLoader />
@@ -52,6 +71,7 @@ export function Dashboard() {
         </div>
         <Button asChild variant="outline" size="sm"><Link to="/app/profile">View profile</Link></Button>
       </Card>
+      {profile.data.style_category === null && <StylePrompt userId={profile.data.id} />}
       <div className="mt-4 grid grid-cols-3 gap-3">{stats.map(([label, value, to]) => <Link key={label} to={to}><Card className="h-full hover:border-accent"><p className="text-3xl font-bold" data-stat={label}>{value}</p><p className="text-xs text-muted sm:text-sm">{label}</p></Card></Link>)}</div>
       <nav aria-label="Quick actions" className="mt-4 flex flex-wrap gap-2">{actions.map(([to, label, Icon], i) => <Button key={to} asChild variant={i ? 'outline' : 'primary'}><Link to={to}><Icon />{label}</Link></Button>)}</nav>
 

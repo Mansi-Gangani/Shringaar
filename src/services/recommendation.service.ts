@@ -1,5 +1,5 @@
 import { colorInfo, type ColorKey } from '@/constants/colors'
-import type { Occasion, Season } from '@/constants/wardrobe'
+import { leaning, type Occasion, type Season } from '@/constants/wardrobe'
 import type { WardrobeItem } from '@/types'
 
 /* Rule-based outfit suggestions. No AI service is involved.
@@ -38,7 +38,7 @@ export function matchingSchemes(colors: ColorKey[]): Scheme[] {
 
 export interface RecommendationRequest {
   occasion: Occasion | ''; season: Season | ''; scheme: Scheme | ''
-  preferredColors?: ColorKey[]; count?: number; random?: () => number
+  preferredColors?: ColorKey[]; styleCategory?: 'male' | 'female' | 'any' | null; count?: number; random?: () => number
 }
 export interface Recommendation { key: string; items: WardrobeItem[]; scheme: Scheme; explanation: string; score: number }
 export interface RecommendationResult { suggestions: Recommendation[]; reason: string | null }
@@ -119,12 +119,13 @@ export function recommend(wardrobe: WardrobeItem[], req: RecommendationRequest):
     // Favour preferred colours and under-worn pieces, with some randomness for variety.
     const favourite = items.filter((i) => preferred.has(i.primary_color)).length / items.length
     const fresh = items.reduce((sum, i) => sum + 1 / (1 + i.times_worn), 0) / items.length
+    const styleMismatch = req.styleCategory === 'male' || req.styleCategory === 'female' ? items.filter((i) => { const l = leaning(i.subcategory); return l && l !== req.styleCategory }).length : 0
     const parts = [SCHEME_TEXT[scheme]]
     if (req.occasion) parts.push(`every piece is tagged for ${req.occasion}`)
     if (req.season) parts.push(`suitable for ${req.season}`)
     if (favourite > 0) parts.push('includes your preferred colours')
     if (items.some((i) => i.times_worn === 0)) parts.push('brings in something you have not worn yet')
-    scored.push({ key, items, scheme, explanation: `${parts.join('; ')}.`, score: favourite + fresh + random() })
+    scored.push({ key, items, scheme, explanation: `${parts.join('; ')}.`, score: favourite + fresh + random() - styleMismatch * 0.75 })
   }
   if (!scored.length) {
     return { suggestions: [], reason: `Your eligible items do not form ${req.scheme ? `a ${req.scheme}` : 'a compatible'} colour combination. Try another colour option.` }

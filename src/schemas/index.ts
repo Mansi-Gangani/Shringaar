@@ -35,6 +35,7 @@ export type OutfitMeta = z.infer<typeof outfitMetaSchema>
 export const profileSchema = z.object({
   full_name: z.string().trim().min(1, 'Enter your name').max(80),
   preferred_style: z.string().max(300, 'Keep this under 300 characters'),
+  style_category: z.enum(['', 'male', 'female', 'any']),
 })
 export const plannerSchema = z.object({
   outfit_id: z.string().min(1, 'Choose an outfit'),

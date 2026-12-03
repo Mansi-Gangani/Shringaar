@@ -30,6 +30,8 @@ Legend: [x] implemented and verified locally · [ ] still needs verification
 - [x] Weekly and monthly planner, wear tracking
 - [x] Statistics from database records
 - [x] Dashboard, profile, avatar, preferences, account deletion
+- [x] Optional style category: ordering and ranking only, nothing hidden
+- [ ] Style category on Supabase Cloud (run migration 5 first)
 
 ## Phase 6: Finalisation
 - [x] Typecheck, lint, production build

@@ -5,7 +5,7 @@ import type { Profile, UserPreferences } from '@/types'
 export async function getProfile(userId: string): Promise<Profile> {
   return unwrap<Profile>(await supabase.from('profiles').select('*').eq('id', userId).single())
 }
-export async function updateProfile(userId: string, patch: Partial<Pick<Profile, 'full_name' | 'preferred_style' | 'avatar_url'>>): Promise<void> {
+export async function updateProfile(userId: string, patch: Partial<Pick<Profile, 'full_name' | 'preferred_style' | 'avatar_url' | 'style_category'>>): Promise<void> {
   unwrap(await supabase.from('profiles').update(patch).eq('id', userId).select('id').single())
 }
 export async function changeAvatar(userId: string, blob: Blob, previous: string | null): Promise<void> {
