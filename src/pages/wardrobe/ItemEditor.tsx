@@ -2,12 +2,13 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Shirt } from 'lucide-react'
+import { Camera, Shirt } from 'lucide-react'
 import { EmptyState, PageHeader, QueryView } from '@/components/common/states'
 import { StorageImage } from '@/components/common/StorageImage'
 import { Button } from '@/components/ui/button'
 import { ChipGroup } from '@/components/ui/chips'
 import { Field, Input, Select, Textarea } from '@/components/ui/field'
+import { CameraCapture } from '@/components/wardrobe/CameraCapture'
 import { ImageDropzone } from '@/components/wardrobe/ImageDropzone'
 import { MannequinAssetField, type AssetChoice } from '@/components/wardrobe/MannequinAssetField'
 import { COLORS, COLOR_KEYS, type ColorKey } from '@/constants/colors'
@@ -19,12 +20,29 @@ import { removeFiles, uploadImage } from '@/services/storage.service'
 import { createItem, updateItem } from '@/services/wardrobe.service'
 import { useUserId } from '@/store/auth.store'
 import type { WardrobeItem } from '@/types'
+import { cutOutBackground } from '@/utils/background'
 import { optimizeImage } from '@/utils/image'
 
 function ItemForm({ item }: { item?: WardrobeItem }) {
   const uid = useUserId()
   const navigate = useNavigate()
   const [file, setFile] = useState<File | null>(null)
+  const [original, setOriginal] = useState<File | null>(null)
+  const [autoCut, setAutoCut] = useState(true)
+  const [cut, setCut] = useState<{ working: boolean; message: string }>({ working: false, message: '' })
+  const [cameraOpen, setCameraOpen] = useState(false)
+  /** Applies (or skips) automatic background removal; the original is always kept so it can be restored. */
+  const prepare = async (source: File, remove: boolean) => {
+    if (!remove) { setFile(source); setCut({ working: false, message: '' }); return }
+    setCut({ working: true, message: 'Removing the background…' })
+    try {
+      const r = await cutOutBackground(source)
+      setFile(r.file); setCut({ working: false, message: r.message })
+    } catch {
+      setFile(source); setCut({ working: false, message: 'The background could not be removed, so the original photo is kept.' })
+    }
+  }
+  const choose = (f: File) => { setOriginal(f); void prepare(f, autoCut) }
   const [imageError, setImageError] = useState<string | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
   const profile = useProfile()
@@ -86,9 +104,19 @@ function ItemForm({ item }: { item?: WardrobeItem }) {
   return (
     <form noValidate onSubmit={submit} className="grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <div className="space-y-4">
-        <ImageDropzone onFile={setFile} error={imageError} onError={setImageError}
+        <ImageDropzone onFile={choose} error={imageError} onError={setImageError}
           preview={previewUrl ? <img src={previewUrl} alt="Selected clothing preview" className="size-full object-contain" />
             : item ? <StorageImage bucket="wardrobe-images" path={item.image_url} alt={item.name} className="size-full" /> : null} />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button variant="outline" size="sm" onClick={() => setCameraOpen(true)}><Camera />Take photo</Button>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-(--accent)" checked={autoCut} disabled={cut.working}
+              onChange={(e) => { setAutoCut(e.target.checked); if (original) void prepare(original, e.target.checked) }} />
+            Remove background automatically
+          </label>
+        </div>
+        {cut.message && <p role="status" className="text-xs text-muted">{cut.message}</p>}
+        {cameraOpen && <CameraCapture onClose={() => setCameraOpen(false)} onPhoto={(f) => { setImageError(null); choose(f) }} />}
         {progress !== null && (
           <div>
             <progress max={100} value={progress} className="h-2 w-full accent-(--accent)" aria-label="Upload progress" />
@@ -127,7 +155,7 @@ function ItemForm({ item }: { item?: WardrobeItem }) {
         <ChipGroup legend="Seasons (leave empty for all-season)" options={SEASONS} value={seasons} onChange={(v) => form.setValue('seasons', v)} />
         <Field label="Description (optional)" error={errors.description?.message}><Textarea maxLength={500} {...form.register('description')} /></Field>
         <div className="flex gap-2">
-          <Button type="submit" loading={save.isPending}>{item ? 'Save changes' : 'Save item'}</Button>
+          <Button type="submit" loading={save.isPending} disabled={cut.working}>{item ? 'Save changes' : 'Save item'}</Button>
           <Button asChild variant="outline"><Link to={item ? `/app/wardrobe/${item.id}` : '/app/wardrobe'}>Cancel</Link></Button>
         </div>
       </div>

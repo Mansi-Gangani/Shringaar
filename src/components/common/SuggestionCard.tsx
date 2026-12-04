@@ -7,26 +7,16 @@ import { Badge, Card } from '@/components/ui/card'
 import { Swatch } from '@/components/ui/chips'
 import { COLORS } from '@/constants/colors'
 import { titleCase, type Occasion } from '@/constants/wardrobe'
-import { autoLayout } from '@/features/outfit-studio/composition'
-import { renderFlatlay } from '@/features/outfit-studio/render'
+import { saveSuggestion } from '@/features/outfit-studio/saveSuggestion'
 import { useAction } from '@/hooks/queries'
-import { saveOutfit } from '@/services/outfit.service'
 import type { Recommendation } from '@/services/recommendation.service'
 import { useUserId } from '@/store/auth.store'
-import { canvasToBlob } from '@/utils/image'
 
 export function SuggestionCard({ suggestion, occasion }: { suggestion: Recommendation; occasion: Occasion | '' }) {
   const uid = useUserId()
   const [savedId, setSavedId] = useState<string | null>(null)
   const { items, scheme } = suggestion
-  const save = useAction(async () => {
-    const placements = autoLayout(items)
-    const canvas = await renderFlatlay(placements, new Map(items.map((i) => [i.id, i])), '#ffffff')
-    return saveOutfit(uid, {
-      id: null, title: `${titleCase(occasion || scheme)} look: ${items[0].name}`.slice(0, 80), mode: 'flatlay', occasion: occasion || null,
-      background: '#ffffff', items: placements, preview: await canvasToBlob(canvas), previousPreview: null,
-    })
-  }, { success: 'Outfit saved', refresh: ['outfits'], onDone: setSavedId })
+  const save = useAction(() => saveSuggestion(uid, suggestion, occasion), { success: 'Outfit saved', refresh: ['outfits'], onDone: setSavedId })
   const colors = [...new Set(items.map((i) => i.primary_color))]
   return (
     <Card className="flex flex-col gap-3" data-testid="suggestion">

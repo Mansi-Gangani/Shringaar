@@ -20,6 +20,7 @@ export const router = createBrowserRouter([
     children: [
       { element: <PublicLayout />, children: [
         { path: '/', element: page(() => import('@/pages/public/Landing'), 'Landing') },
+        { path: '/explore', element: page(() => import('@/pages/public/Explore'), 'Explore') },
         { path: '/about', element: page(pub, 'About') },
         { path: '/features', element: page(pub, 'Features') },
         { path: '/how-it-works', element: page(pub, 'HowItWorks') },

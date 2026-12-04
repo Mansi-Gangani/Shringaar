@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card'
 import { Field, Select } from '@/components/ui/field'
 import { OCCASIONS, SEASONS, titleCase, type Occasion, type Season } from '@/constants/wardrobe'
 import { useAllItems, usePreferences, useProfile } from '@/hooks/queries'
+import { WeekPlanner } from './WeekPlanner'
 import { recommend, SCHEMES, type RecommendationResult, type Scheme } from '@/services/recommendation.service'
 
 export function Recommendations() {
@@ -26,6 +27,7 @@ export function Recommendations() {
         ? <EmptyState icon={Sparkles} title="Nothing to combine yet" message="Add a few pieces and suggestions will appear here." action={<Button asChild><Link to="/app/wardrobe/new">Add Clothing</Link></Button>} />
         : (
           <>
+            <WeekPlanner wardrobe={wardrobe} favourites={favourites} preferredColors={prefs.data?.preferred_colors} styleCategory={profile.data?.style_category} />
             <Card className="mb-5">
               <form className="grid gap-3 sm:grid-cols-4" onSubmit={(e) => {
                 e.preventDefault()

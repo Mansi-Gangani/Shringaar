@@ -40,6 +40,8 @@ export const Privacy = () => (
     <p>Data is held in a Supabase project (database, authentication and file storage) run by the operator of this installation. If you sign in with Google, Google shares your basic profile and email address.</p>
     <h2>Who can see it</h2>
     <p>Database and storage access rules limit your records and images to your own account. Images are private and shown through temporary links; anyone you give such a link to can open it until it expires. The operator of the installation has administrative access to the underlying service.</p>
+    <h2>Camera and photos</h2>
+    <p>If you choose Take photo, your browser asks for camera permission. The camera is used only while the camera window is open, nothing is recorded, and only the photo you keep is saved after you press Save item. Automatic background removal runs inside your browser; your photo is not sent to any other service.</p>
     <h2>Browser storage</h2>
     <p>Your sign-in session and theme choice are kept in your browser. No advertising or analytics trackers are included.</p>
     <h2>Deleting your data</h2>

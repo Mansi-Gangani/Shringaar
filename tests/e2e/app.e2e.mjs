@@ -9,8 +9,8 @@ await mkdir(SHOTS, { recursive: true })
 const api = await start()
 const web = await preview({ build: { outDir: 'dist-e2e' }, preview: { port: 4179, strictPort: true, host: '127.0.0.1' }, logLevel: 'warn' })
 const APP = 'http://127.0.0.1:4179'
-const browser = await chromium.launch()
-const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true })
+const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
+const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true, permissions: ['camera'] })
 const page = await context.newPage()
 page.setDefaultTimeout(12_000)
 const problems = []
@@ -45,6 +45,20 @@ async function photo(color, w = 500, h = 500) {
   }, [color, w, h])
   return { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') }
 }
+/** An opaque photo: a plain cream backdrop with a navy garment in the middle. */
+async function backdropPhoto() {
+  const data = await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 600; c.height = 600
+    const x = c.getContext('2d'); x.fillStyle = '#efe6d8'; x.fillRect(0, 0, 600, 600); x.fillStyle = '#1f3a56'; x.fillRect(150, 100, 300, 400)
+    return c.toDataURL('image/png').split(',')[1]
+  })
+  return { name: 'on-bed.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') }
+}
+const cornerAlpha = () => page.evaluate(async () => {
+  const img = document.querySelector('img[alt="Selected clothing preview"]'); await img.decode()
+  const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0); return x.getImageData(0, 0, 1, 1).data[3]
+})
 async function addItem({ name, category, sub, color, hex, occasions = ['Casual'], mannequin = true }) {
   await go('/app/wardrobe/new')
   await page.getByLabel('Clothing image').setInputFiles(await photo(hex))
@@ -67,6 +81,22 @@ try {
   await step('a failed OAuth redirect shows the provider message on the login page', async () => {
     await go('/app?error=access_denied&error_description=Provider+is+not+enabled')
     await page.getByRole('alert').filter({ hasText: 'Provider is not enabled' }).waitFor()
+  })
+  await step('visitors can look around a sample wardrobe, but using features asks them to log in', async () => {
+    await go('/explore'); await heading('Take a look around')
+    await page.getByRole('listitem').filter({ hasText: 'White Cotton Tee' }).waitFor()
+    await button('Tops').click(); assert.equal(await page.getByRole('listitem').filter({ hasText: 'Blue Straight Jeans' }).count(), 0)
+    await page.screenshot({ path: `${SHOTS}explore-wardrobe.png` })
+    await button('Add Clothing').click(); const d = page.getByRole('dialog'); await d.getByRole('heading', { name: 'Log in to try this' }).waitFor()
+    await d.getByRole('link', { name: 'Create free account' }).waitFor(); await button('Keep looking around', d).click()
+    await page.getByRole('tab', { name: 'Outfit Studio' }).click(); await page.getByRole('img', { name: /Mannequin wearing the College day look/ }).waitFor()
+    await button('Office').click(); await page.getByRole('img', { name: /Office look/ }).waitFor()
+    await page.screenshot({ path: `${SHOTS}explore-studio.png` })
+    await page.getByRole('tab', { name: 'Suggestions' }).click(); await page.getByTestId('sample-suggestion').first().waitFor()
+    await button('Save Outfit').first().click(); await page.getByRole('dialog').getByRole('heading', { name: 'Log in to try this' }).waitFor(); await button('Keep looking around', page.getByRole('dialog')).click()
+    await page.getByRole('tab', { name: 'Planner' }).click(); await button('Add outfit').first().click()
+    await page.getByRole('dialog').getByRole('link', { name: 'Log in' }).click(); await heading('Welcome back')
+    assert.equal(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('sample')).length), 0)
   })
   await step('registration validates input, creates the account and asks for verification', async () => {
     await go('/register'); await button('Create account').click(); await page.getByText('Enter your name', { exact: true }).waitFor()
@@ -214,9 +244,9 @@ try {
     await label('Search outfits').fill('manne'); assert.equal(await page.locator('main article').count(), 1)
   })
   await step('suggestions use owned items, respect occasion and colour, and can be saved', async () => {
-    await go('/app/recommendations'); await label('Occasion').selectOption('formal'); await button('Generate outfits').click()
+    await go('/app/recommendations'); await label('Occasion', page.locator('form')).selectOption('formal'); await button('Generate outfits').click()
     await page.getByText('No complete outfit found').waitFor()
-    await label('Occasion').selectOption('casual'); await button('Shuffle').click()
+    await label('Occasion', page.locator('form')).selectOption('casual'); await button('Shuffle').click()
     const card = page.getByTestId('suggestion').first(); await card.waitFor()
     for (const name of await card.locator('li span').allInnerTexts()) assert.ok(['Cloud White Tee', 'Blue Jeans', 'Black Sneakers', 'Photo Only Shirt'].includes(name))
     await button('Save Outfit', card).click(); await toast('Outfit saved')
@@ -276,6 +306,39 @@ try {
   await step('delete an outfit: plans go, wear history stays', async () => {
     await go(flatUrl); await button('Delete').click(); await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click(); await toast('Outfit deleted')
     await go('/app/statistics'); await page.getByText('Campus Casual (deleted)').waitFor()
+  })
+  await step('week plan: fills free days, skips planned days, saves to the planner', async () => {
+    await go('/app/recommendations'); await label('Occasion', page.getByRole('region', { name: 'Plan my week' })).selectOption('casual')
+    await button('Plan my week').click(); await page.getByTestId('week-day').first().waitFor()
+    const days = await page.getByTestId('week-day').count(); assert.ok(days >= 1 && days <= 7)
+    await page.getByRole('button', { name: /^Save \d+ outfits? to my planner$/ }).click(); await page.getByText(/outfits? added to your planner/).first().waitFor()
+    await go('/app/planner'); await page.locator('[data-day]').first().waitFor()
+    assert.ok(await page.getByText(/casual look/i).count() >= 1, 'saved outfits appear in the planner')
+  })
+  await step('photos: automatic background removal, undo, camera capture and permission handling', async () => {
+    await go('/app/wardrobe/new')
+    await page.getByLabel('Clothing image').setInputFiles(await backdropPhoto())
+    await page.getByText(/^Background removed/).waitFor(); assert.equal(await cornerAlpha(), 0)
+    await label('Remove background automatically').uncheck(); assert.equal(await cornerAlpha(), 255)
+    await label('Remove background automatically').check(); await page.getByText(/^Background removed/).waitFor()
+    // A busy or matching photo keeps the original and says why.
+    await page.getByLabel('Clothing image').setInputFiles({ name: 'flat.png', mimeType: 'image/png', buffer: Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 100; c.height = 100; const x = c.getContext('2d'); x.fillStyle = '#eee'; x.fillRect(0, 0, 100, 100); return c.toDataURL('image/png').split(',')[1] }), 'base64') })
+    await page.getByText(/original photo is kept/).waitFor()
+    // Camera: explanation first, then the browser prompt (auto-allowed here), then capture.
+    await button('Take photo').click(); const d = page.getByRole('dialog')
+    await d.getByRole('heading', { name: 'Allow camera access?' }).waitFor(); await d.getByText(/Nothing is recorded/).waitFor()
+    await button('Continue', d).click()
+    await d.getByLabel('Camera preview').waitFor(); await page.waitForFunction(() => document.querySelector('video')?.videoWidth > 0)
+    await button('Take photo', d).click(); await d.getByAltText('Photo you just took').waitFor()
+    await button('Use this photo', d).click(); await d.waitFor({ state: 'detached' })
+    await label('Name').fill('Camera Tee'); await label('Category').selectOption('tops'); await label('Subcategory').selectOption('t-shirts')
+    await label('Primary colour').selectOption('white'); await button('Casual').click(); await button('Save item').click(); await heading('Camera Tee')
+    // Denied permission explains how to fix it and offers the file upload instead.
+    await go('/app/wardrobe/new')
+    await page.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('denied', 'NotAllowedError')) })
+    await button('Take photo').click(); await button('Continue', page.getByRole('dialog')).click()
+    await page.getByRole('alert').filter({ hasText: 'Camera access was blocked' }).waitFor()
+    await button('Close', page.getByRole('dialog')).first().click()
   })
   await step('no horizontal overflow on phone, tablet, laptop and desktop', async () => {
     const outfitHref = await (async () => { await go('/app/outfits'); await page.locator('main article a').first().waitFor(); return page.locator('main article a').first().getAttribute('href') })()

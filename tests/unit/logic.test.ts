@@ -5,8 +5,9 @@ import { CATEGORIES, CATEGORY_KEYS, splitSubcategories, subcategoriesOf } from '
 import { addPlacement, equip, fromPixels, moveLayer, placementsToSelection, selectionToPlacements, toPixels } from '@/features/outfit-studio/composition'
 import { validateImageFile, wardrobeItemSchema } from '@/schemas'
 import { computeStatistics } from '@/services/analytics.service'
-import { matchingSchemes, recommend } from '@/services/recommendation.service'
+import { matchingSchemes, planWeek, recommend } from '@/services/recommendation.service'
 import type { OutfitWithItems, WardrobeItem, WearLog } from '@/types'
+import { removeBackdrop } from '@/utils/background'
 import { addDays, monthGrid, startOfWeek, weekDays } from '@/utils/date'
 import { existsSync } from 'node:fs'
 
@@ -87,6 +88,72 @@ describe('style category', () => {
     expect(b.map(([v]) => v)).toContain('skirts')
     expect(splitSubcategories(all, 'any')).toEqual([all, []])
     expect(splitSubcategories(all, null)).toEqual([all, []])
+  })
+})
+
+describe('week planning', () => {
+  const rich = [
+    item({ id: 't1' }), item({ id: 't2', primary_color: 'black' }), item({ id: 't3', primary_color: 'grey' }),
+    item({ id: 'b1', category: 'bottoms', subcategory: 'jeans', primary_color: 'blue' }), item({ id: 'b2', category: 'bottoms', subcategory: 'trousers', primary_color: 'black' }),
+    item({ id: 's1', category: 'footwear', subcategory: 'sneakers' }), item({ id: 's2', category: 'footwear', subcategory: 'boots', primary_color: 'black' }),
+  ]
+  const dates = ['2026-12-07', '2026-12-08', '2026-12-09']
+  it('gives one complete outfit per date and varies the main piece', () => {
+    const plan = planWeek(rich, { dates, occasions: ['casual'], season: '', random: rng() })
+    expect(plan.map((p) => p.date)).toEqual(dates)
+    expect(plan.every((p) => p.suggestion && p.suggestion.items.length >= 3)).toBe(true)
+    expect(new Set(plan.map((p) => p.suggestion!.items[0].id)).size).toBeGreaterThan(1)
+  })
+  it('still plans with a tiny wardrobe by repeating pieces', () => {
+    const tiny = rich.filter((i) => ['t1', 'b1', 's1'].includes(i.id))
+    expect(planWeek(tiny, { dates, occasions: [''], season: '', random: rng() }).every((p) => p.suggestion)).toBe(true)
+  })
+  it('cycles occasions and explains gaps', () => {
+    const plan = planWeek(rich, { dates, occasions: ['casual', 'formal'], season: '', random: rng() })
+    expect(plan.map((p) => p.occasion)).toEqual(['casual', 'formal', 'casual'])
+    expect(plan[1].suggestion).toBeNull()
+    expect(plan[1].reason).toMatch(/complete outfit/)
+  })
+})
+
+describe('background removal', () => {
+  type Paint = (x: number, y: number) => [number, number, number, number]
+  const make = (w: number, h: number, paint: Paint) => {
+    const d = new Uint8ClampedArray(w * h * 4)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d.set(paint(x, y), (y * w + x) * 4)
+    return d
+  }
+  const WHITE: [number, number, number, number] = [245, 245, 243, 255], RED: [number, number, number, number] = [200, 30, 40, 255]
+  const inShirt = (x: number, y: number) => x >= 60 && x < 140 && y >= 50 && y < 150
+  it('removes a plain backdrop, keeps interior colours, and crops to the garment', () => {
+    // White button inside the red shirt must stay: it is not connected to the edge.
+    const src = make(200, 200, (x, y) => (inShirt(x, y) ? ((x - 100) ** 2 + (y - 100) ** 2 < 100 ? WHITE : RED) : WHITE))
+    const r = removeBackdrop(src, 200, 200)
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.width).toBeLessThan(110); expect(r.height).toBeLessThan(130)
+    const alpha = (x: number, y: number) => r.data[(y * r.width + x) * 4 + 3]
+    expect(alpha(0, 0)).toBe(0)
+    expect(alpha(r.width >> 1, r.height >> 1)).toBe(255)
+  })
+  it('keeps the original when the background is busy', () => {
+    let s = 7; const noise = () => { s = (s * 1664525 + 1013904223) >>> 0; return s % 256 }
+    const r = removeBackdrop(make(120, 120, () => [noise(), noise(), noise(), 255]), 120, 120)
+    expect(r).toEqual({ ok: false, reason: 'busy' })
+  })
+  it('keeps the original when the garment matches the backdrop', () => {
+    const r = removeBackdrop(make(120, 120, () => WHITE), 120, 120)
+    expect(r.ok).toBe(false)
+  })
+  it('leaves already transparent photos alone', () => {
+    const r = removeBackdrop(make(100, 100, (x, y) => (x > 30 && x < 70 && y > 30 && y < 70 ? RED : [0, 0, 0, 0])), 100, 100)
+    expect(r).toEqual({ ok: false, reason: 'transparent' })
+  })
+  it('drops stray specks but keeps a second large piece', () => {
+    const src = make(200, 100, (x, y) => ((x >= 20 && x < 70 && y >= 20 && y < 80) || (x >= 110 && x < 160 && y >= 20 && y < 80) || (x === 95 && y === 50) ? RED : WHITE))
+    const r = removeBackdrop(src, 200, 100)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.width).toBeGreaterThan(130)
   })
 })
 

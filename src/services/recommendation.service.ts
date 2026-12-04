@@ -139,3 +139,25 @@ export function recommend(wardrobe: WardrobeItem[], req: RecommendationRequest):
   for (const r of scored) if (chosen.length < count && !chosen.includes(r)) chosen.push(r)
   return { suggestions: chosen, reason: null }
 }
+
+export interface DayPlan { date: string; occasion: Occasion | ''; suggestion: Recommendation | null; reason: string | null }
+/**
+ * Picks one outfit per day. Each day takes the best-scoring suggestion that reuses the fewest
+ * pieces already chosen earlier in the week, so a varied wardrobe gives a varied week and a small
+ * one still gets a plan. Occasions are cycled through when several are given.
+ */
+export function planWeek(
+  wardrobe: WardrobeItem[],
+  req: { dates: string[]; occasions: (Occasion | '')[]; season: Season | ''; preferredColors?: ColorKey[]; styleCategory?: RecommendationRequest['styleCategory']; random?: () => number },
+): DayPlan[] {
+  const used = new Map<string, number>()
+  const occasions = req.occasions.length ? req.occasions : ['' as const]
+  return req.dates.map((date, n) => {
+    const occasion = occasions[n % occasions.length]
+    const { suggestions, reason } = recommend(wardrobe, { occasion, season: req.season, scheme: '', preferredColors: req.preferredColors, styleCategory: req.styleCategory, count: 12, random: req.random })
+    const overlap = (r: Recommendation) => r.items.reduce((sum, i) => sum + (used.get(i.id) ?? 0), 0)
+    const best = [...suggestions].sort((a, b) => overlap(a) - overlap(b) || b.score - a.score)[0] ?? null
+    best?.items.forEach((i) => used.set(i.id, (used.get(i.id) ?? 0) + 1))
+    return { date, occasion, suggestion: best, reason: best ? null : reason }
+  })
+}

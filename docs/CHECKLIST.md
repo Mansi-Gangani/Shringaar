@@ -7,6 +7,7 @@ Legend: [x] implemented and verified locally · [ ] still needs verification
 ## Phase 1: Foundation
 - [x] Project setup, design tokens, light and dark themes, logo
 - [x] Routing, protected routes, responsive layout
+- [x] Public "Take a look around" preview with sample data; features ask for login
 - [x] Migrations, Row Level Security
 - [x] Register, verify, log in, log out, session restore, password reset (imitated auth and email)
 - [ ] Same flows on Supabase Cloud
@@ -15,6 +16,8 @@ Legend: [x] implemented and verified locally · [ ] still needs verification
 ## Phase 2: Wardrobe
 - [x] Add, view, edit, delete, image upload and validation
 - [x] Search, filters, sorting, grid and list views
+- [x] Camera capture with explanation and permission handling; automatic plain-background removal with undo
+- [ ] Real camera and background removal on a physical phone
 
 ## Phase 3: Outfit Studio
 - [x] Mannequin slots, compatibility notice, save and reopen
@@ -30,6 +33,7 @@ Legend: [x] implemented and verified locally · [ ] still needs verification
 - [x] Weekly and monthly planner, wear tracking
 - [x] Statistics from database records
 - [x] Dashboard, profile, avatar, preferences, account deletion
+- [x] Plan my week: automatic non-repeating outfits for 7 days, saved to the planner on request
 - [x] Optional style category: ordering and ranking only, nothing hidden
 - [ ] Style category on Supabase Cloud (run migration 5 first)
 

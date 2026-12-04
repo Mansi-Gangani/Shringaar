@@ -133,9 +133,9 @@ Select Node 22 on the host. After the first deploy, add the live URL to Supabase
 |---|---|---|
 | `npm run typecheck` | TypeScript | Node |
 | `npm run lint` | ESLint | Node |
-| `npm test` | 16 unit tests: colour rules, recommendations, composition geometry, statistics, validation | Node |
+| `npm test` | 24 unit tests: colour rules, recommendations, composition geometry, statistics, validation | Node |
 | `npm run test:db` | 44 checks of constraints, RLS, storage policies and RPCs | PostgreSQL 16, bash |
-| `npm run test:e2e` | 26 browser workflows at several screen sizes | PostgreSQL 16, bash, Playwright Chromium |
+| `npm run test:e2e` | 29 browser workflows at several screen sizes | PostgreSQL 16, bash, Playwright Chromium |
 | `npm run build` | Typecheck and production build | Node |
 
 `test:db` and `test:e2e` are written for Linux (use WSL on Windows). They start a throwaway database on port 54329 and never touch your Supabase project. Before the first browser run: `npx playwright install chromium`. Set `PG_BIN` if PostgreSQL's binaries are not in the default location.
@@ -210,6 +210,12 @@ All colours are tokens in `src/index.css`. The light theme is sampled from the l
 
 Combinations matching no rule are not suggested. Preferred colours and less-worn pieces rank higher.
 
+**Look around (no login).** `/explore` is a public preview with made-up sample clothes: browse the wardrobe, view looks on the mannequin, try the real suggestion rules and see a sample week. Anything that would add or save data opens a "Log in to try this" window. The preview reads and writes no database data. Garments are drawn from the built-in mannequin artwork.
+
+**Camera and background removal.** On Add Clothing, "Take photo" first shows an explanation, then the browser's own permission prompt, then a live preview; the photo is only kept after you press Save item. The camera needs https (or localhost). "Remove background automatically" is on by default and runs in the browser: it finds the backdrop colour from the photo's edges and removes the connected plain area, then crops to the clothing. It is not AI. It works best on a plain wall, sheet or floor, and keeps the original photo (with a message) when the backdrop is busy or the clothing matches it. Untick the box to use the original. Photos are never sent to another service.
+
+**Plan my week.** On the Suggestions page, one button picks a complete outfit for each of the next 7 days. It cycles through your chosen occasions (or your favourites), prefers the combination that reuses the fewest pieces already used that week, and skips days that already have a plan. Nothing is saved until you press "Save outfits to my planner"; small wardrobes repeat pieces rather than fail.
+
 **Style category.** An optional question (Dashboard, then Profile) with Womenswear, Menswear or No preference. It only lists matching subcategories first in the item form and filters, and ranks suggestions slightly lower when they use items from the other section. Nothing is hidden or blocked, and it can be left unanswered or changed any time.
 
 **Deleting.** Deleting a clothing item removes it from outfits and wear records; an existing outfit preview image keeps showing it until the outfit is saved again. Deleting an outfit removes its plans but keeps wear history.
@@ -217,7 +223,8 @@ Combinations matching no rule are not suggested. Preferred colours and less-worn
 ## Known limitations
 
 - Not yet verified on Supabase Cloud, Google OAuth, real email delivery, Vercel or Netlify.
-- Browser tests run in Chromium only; touch gestures have not been tested on a physical phone.
+- Browser tests run in Chromium only (with a fake camera); touch gestures and the real camera have not been tested on a physical phone.
+- Background removal is colour-based, not AI: busy backgrounds, shadows, or clothing the same colour as the backdrop are kept unchanged or may leave rough edges.
 - No formal accessibility audit or screen-reader test.
 - Statistics, suggestions and the outfit list load all of a user's rows; very large collections would benefit from server-side aggregation.
 - The Contact page shows an email address only; there is no contact form.
