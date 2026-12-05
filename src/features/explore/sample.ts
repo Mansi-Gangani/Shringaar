@@ -4,7 +4,7 @@ import type { WardrobeItem } from '@/types'
 
 const make = (n: number, name: string, category: Category, subcategory: string, primary_color: ColorKey, occasions: Occasion[], seasons: Season[] = []): WardrobeItem => ({
   id: `sample-${n}`, user_id: 'sample', name, category, subcategory, primary_color, secondary_color: null, occasions, seasons, description: null,
-  image_url: '', mannequin_asset_url: null, times_worn: n % 4, created_at: '2026-01-01', updated_at: '2026-01-01',
+  image_url: '', mannequin_asset_url: null, variant: null, fabric: null, craft: null, fit: null, pattern: null, style_tags: [], times_worn: n % 4, created_at: '2026-01-01', updated_at: '2026-01-01',
 })
 
 /** Made-up pieces for the public preview. Nothing here belongs to a real person. */

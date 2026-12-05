@@ -1,12 +1,14 @@
 /// <reference types="node" />
 import { describe, expect, it } from 'vitest'
 import { BUILTIN_TEMPLATES, slotFor } from '@/constants/mannequin'
-import { CATEGORIES, CATEGORY_KEYS, splitSubcategories, subcategoriesOf } from '@/constants/wardrobe'
+import { CATEGORIES, CATEGORY_KEYS, roleOf, splitSubcategories, subcategoriesOf } from '@/constants/wardrobe'
 import { addPlacement, equip, fromPixels, moveLayer, placementsToSelection, selectionToPlacements, toPixels } from '@/features/outfit-studio/composition'
 import { validateImageFile, wardrobeItemSchema } from '@/schemas'
 import { computeStatistics } from '@/services/analytics.service'
 import { matchingSchemes, planWeek, recommend } from '@/services/recommendation.service'
 import type { OutfitWithItems, WardrobeItem, WearLog } from '@/types'
+import { CRAFTS, VARIANTS } from '@/constants/catalogue'
+import { readFileSync } from 'node:fs'
 import { removeBackdrop } from '@/utils/background'
 import { addDays, monthGrid, startOfWeek, weekDays } from '@/utils/date'
 import { existsSync } from 'node:fs'
@@ -14,7 +16,7 @@ import { existsSync } from 'node:fs'
 let n = 0
 const item = (p: Partial<WardrobeItem>): WardrobeItem => ({
   id: `i${++n}`, user_id: 'u', name: `Item ${n}`, category: 'tops', subcategory: 't-shirts', primary_color: 'white', secondary_color: null,
-  occasions: ['casual'], seasons: [], description: null, image_url: 'u/x.png', mannequin_asset_url: null, times_worn: 0,
+  occasions: ['casual'], seasons: [], description: null, image_url: 'u/x.png', mannequin_asset_url: null, variant: null, fabric: null, craft: null, fit: null, pattern: null, style_tags: [], times_worn: 0,
   created_at: '2026-01-01', updated_at: '2026-01-01', ...p,
 })
 const rng = () => { let h = 1; return () => { h = (h * 1664525 + 1013904223) >>> 0; return h / 4294967296 } }
@@ -113,6 +115,55 @@ describe('week planning', () => {
     expect(plan.map((p) => p.occasion)).toEqual(['casual', 'formal', 'casual'])
     expect(plan[1].suggestion).toBeNull()
     expect(plan[1].reason).toMatch(/complete outfit/)
+  })
+})
+
+describe('catalogue', () => {
+  it('matches the database rule exactly, so every option can be saved', () => {
+    const sql = readFileSync('supabase/migrations/20261205000006_wardrobe_catalogue.sql', 'utf8')
+    for (const [category, { subs }] of Object.entries(CATEGORIES)) {
+      const line = sql.split('\n').find((l) => l.includes(`category = '${category}'`))
+      expect(line, category).toBeTruthy()
+      const inSql = [...line!.matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]).slice(1)
+      expect(inSql.sort()).toEqual(Object.keys(subs).sort())
+    }
+  })
+  it('gives every subcategory a role and has no duplicate keys across categories', () => {
+    const seen = new Set<string>()
+    for (const c of CATEGORY_KEYS) for (const [sub] of subcategoriesOf(c)) {
+      expect(seen.has(sub), `${sub} repeated`).toBe(false); seen.add(sub)
+      expect(['top', 'bottom', 'one-piece', 'outerwear', 'footwear', 'accessory']).toContain(roleOf(c, sub))
+    }
+  })
+  it('only suggests details for real subcategories', () => {
+    const all = new Set(CATEGORY_KEYS.flatMap((c) => subcategoriesOf(c).map(([s]) => s)))
+    for (const key of Object.keys(VARIANTS)) expect(all.has(key), key).toBe(true)
+    expect(CRAFTS).toContain('Patan Patola')
+  })
+})
+
+describe('Indian wear', () => {
+  const saree = item({ id: 'saree', category: 'ethnic', subcategory: 'saree', primary_color: 'maroon', occasions: ['festive'] })
+  const jutti = item({ id: 'jutti', category: 'footwear', subcategory: 'juttis', primary_color: 'gold', occasions: ['festive'] })
+  it('knows what each piece does in an outfit', () => {
+    expect(roleOf('ethnic', 'saree')).toBe('one-piece')
+    expect(roleOf('ethnic', 'kurta')).toBe('top')
+    expect(roleOf('ethnic', 'churidar')).toBe('bottom')
+    expect(roleOf('ethnic', 'nehru-jacket')).toBe('outerwear')
+    expect(roleOf('tops', 't-shirts')).toBe('top')
+    expect(Object.values(CATEGORIES.ethnic.subs).length).toBeGreaterThan(10)
+  })
+  it('suggests a saree with footwear as a complete outfit', () => {
+    const r = recommend([saree, jutti], { occasion: 'festive', season: '', scheme: '', count: 3, random: rng() })
+    expect(r.suggestions[0].items.map((i) => i.id).sort()).toEqual(['jutti', 'saree'])
+  })
+  it('pairs a kurta with a churidar and shoes, and keeps menswear first for men', () => {
+    const kurta = item({ id: 'kurta', category: 'ethnic', subcategory: 'kurta', primary_color: 'cream', occasions: ['festive'] })
+    const churidar = item({ id: 'ch', category: 'ethnic', subcategory: 'churidar', primary_color: 'beige', occasions: ['festive'] })
+    expect(recommend([kurta, churidar, jutti], { occasion: 'festive', season: '', scheme: '', count: 1, random: rng() }).suggestions[0].items).toHaveLength(3)
+    const [first, rest] = splitSubcategories(subcategoriesOf('ethnic'), 'male')
+    expect(first.map(([v]) => v)).toContain('kurta'); expect(rest.map(([v]) => v)).toEqual(expect.arrayContaining(['saree', 'lehenga']))
+    expect(first.length + rest.length).toBe(subcategoriesOf('ethnic').length)
   })
 })
 
@@ -217,7 +268,7 @@ describe('statistics, dates and validation', () => {
     expect(validateImageFile({ type: 'image/gif', size: 10 })).toMatch(/JPG/)
     expect(validateImageFile({ type: 'image/png', size: 11 * 1024 * 1024 })).toMatch(/10 MB/)
     expect(validateImageFile({ type: 'image/webp', size: 100 })).toBeNull()
-    const form = { name: 'x', category: 'tops', subcategory: 'jeans', primary_color: 'red', secondary_color: '', occasions: [], seasons: [], description: '' }
+    const form = { name: 'x', category: 'tops', subcategory: 'jeans', primary_color: 'red', secondary_color: '', occasions: [], seasons: [], description: '', variant: '', fabric: '', craft: '', fit: '', pattern: '', style_tags: [] }
     expect(wardrobeItemSchema.safeParse(form).success).toBe(false)
     expect(wardrobeItemSchema.safeParse({ ...form, subcategory: 'shirts' }).success).toBe(true)
   })

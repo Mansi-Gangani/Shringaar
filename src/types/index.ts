@@ -12,6 +12,7 @@ export interface WardrobeItem {
   id: string; user_id: string; name: string; category: Category; subcategory: string
   primary_color: ColorKey; secondary_color: ColorKey | null; occasions: Occasion[]; seasons: Season[]
   description: string | null; image_url: string; mannequin_asset_url: string | null
+  variant: string | null; fabric: string | null; craft: string | null; fit: string | null; pattern: string | null; style_tags: string[]
   times_worn: number; created_at: string; updated_at: string
 }
 export interface Outfit {

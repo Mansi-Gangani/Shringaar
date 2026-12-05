@@ -13,6 +13,7 @@ import { ImageDropzone } from '@/components/wardrobe/ImageDropzone'
 import { MannequinAssetField, type AssetChoice } from '@/components/wardrobe/MannequinAssetField'
 import { COLORS, COLOR_KEYS, type ColorKey } from '@/constants/colors'
 import { BUILTIN_TEMPLATES } from '@/constants/mannequin'
+import { CRAFTS, FABRICS, FITS, MAX_STYLE_TAGS, PATTERNS, STYLE_TAGS, VARIANTS } from '@/constants/catalogue'
 import { CATEGORIES, CATEGORY_KEYS, OCCASIONS, SEASONS, splitSubcategories, subcategoriesOf } from '@/constants/wardrobe'
 import { useAction, useItem, useProfile } from '@/hooks/queries'
 import { wardrobeItemSchema, type WardrobeItemValues } from '@/schemas'
@@ -57,10 +58,11 @@ function ItemForm({ item }: { item?: WardrobeItem }) {
       name: item?.name ?? '', category: item?.category, subcategory: item?.subcategory ?? '',
       primary_color: item?.primary_color ?? '', secondary_color: item?.secondary_color ?? '',
       occasions: item?.occasions ?? [], seasons: item?.seasons ?? [], description: item?.description ?? '',
+      variant: item?.variant ?? '', fabric: item?.fabric ?? '', craft: item?.craft ?? '', fit: item?.fit ?? '', pattern: item?.pattern ?? '', style_tags: item?.style_tags ?? [],
     },
   })
   const { errors } = form.formState
-  const [category, subcategory, occasions, seasons] = useWatch({ control: form.control, name: ['category', 'subcategory', 'occasions', 'seasons'] })
+  const [category, subcategory, occasions, seasons, styleTags] = useWatch({ control: form.control, name: ['category', 'subcategory', 'occasions', 'seasons', 'style_tags'] })
 
   const save = useAction(async (v: WardrobeItemValues) => {
     const uploaded: { image?: string; asset?: string } = {}
@@ -78,7 +80,8 @@ function ItemForm({ item }: { item?: WardrobeItem }) {
       const input = {
         ...v, name: v.name.trim(), primary_color: v.primary_color as ColorKey,
         secondary_color: (v.secondary_color || null) as ColorKey | null,
-        description: v.description.trim() || null, image_url: uploaded.image ?? item!.image_url, mannequin_asset_url: mannequin,
+        description: v.description.trim() || null, variant: v.variant.trim() || null, fabric: v.fabric.trim() || null, craft: v.craft.trim() || null,
+        fit: v.fit.trim() || null, pattern: v.pattern.trim() || null, style_tags: v.style_tags, image_url: uploaded.image ?? item!.image_url, mannequin_asset_url: mannequin,
       }
       const result = item ? await updateItem(item.id, input) : await createItem(uid, input)
       if (item && uploaded.image) await removeFiles('wardrobe-images', [item.image_url])
@@ -153,6 +156,24 @@ function ItemForm({ item }: { item?: WardrobeItem }) {
         </div>
         <ChipGroup legend="Occasions" options={OCCASIONS} value={occasions} onChange={(v) => form.setValue('occasions', v)} />
         <ChipGroup legend="Seasons (leave empty for all-season)" options={SEASONS} value={seasons} onChange={(v) => form.setValue('seasons', v)} />
+        <fieldset className="space-y-3 rounded-xl border border-border p-3">
+          <legend className="px-1 text-sm font-semibold">More details (optional)</legend>
+          <p className="text-xs text-muted">Pick a suggestion or type your own. Nothing here is required.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Type or cut" error={errors.variant?.message}><Input list="dl-variant" maxLength={60} placeholder={subcategory ? 'e.g. choose a suggestion' : 'Choose a subcategory first'} {...form.register('variant')} /></Field>
+            <Field label="Fabric" error={errors.fabric?.message}><Input list="dl-fabric" maxLength={60} {...form.register('fabric')} /></Field>
+            <Field label="Weave or craft" error={errors.craft?.message}><Input list="dl-craft" maxLength={60} placeholder="e.g. Patan Patola, Bandhani" {...form.register('craft')} /></Field>
+            <Field label="Fit" error={errors.fit?.message}><Input list="dl-fit" maxLength={60} {...form.register('fit')} /></Field>
+            <Field label="Pattern" error={errors.pattern?.message}><Input list="dl-pattern" maxLength={60} {...form.register('pattern')} /></Field>
+          </div>
+          <datalist id="dl-variant">{(VARIANTS[subcategory] ?? []).map((o) => <option key={o} value={o} />)}</datalist>
+          <datalist id="dl-fabric">{FABRICS.map((o) => <option key={o} value={o} />)}</datalist>
+          <datalist id="dl-craft">{CRAFTS.map((o) => <option key={o} value={o} />)}</datalist>
+          <datalist id="dl-fit">{FITS.map((o) => <option key={o} value={o} />)}</datalist>
+          <datalist id="dl-pattern">{PATTERNS.map((o) => <option key={o} value={o} />)}</datalist>
+          <ChipGroup legend={`Style (up to ${MAX_STYLE_TAGS})`} options={STYLE_TAGS} value={styleTags}
+            onChange={(v) => form.setValue('style_tags', v.slice(0, MAX_STYLE_TAGS))} />
+        </fieldset>
         <Field label="Description (optional)" error={errors.description?.message}><Textarea maxLength={500} {...form.register('description')} /></Field>
         <div className="flex gap-2">
           <Button type="submit" loading={save.isPending} disabled={cut.working}>{item ? 'Save changes' : 'Save item'}</Button>

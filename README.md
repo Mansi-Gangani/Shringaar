@@ -71,6 +71,7 @@ Or paste each file into the **SQL Editor** and run them **in this order**, once 
 3. `supabase/migrations/20261130000003_security.sql`: Row Level Security and grants
 4. `supabase/migrations/20261130000004_storage.sql`: buckets and storage policies
 5. `supabase/migrations/20261203000005_style_category.sql`: optional style category on profiles
+6. `supabase/migrations/20261205000006_wardrobe_catalogue.sql`: expanded categories and sub-types (including Indian wear) and optional item details
 
 ### 4. Storage buckets
 
@@ -133,9 +134,9 @@ Select Node 22 on the host. After the first deploy, add the live URL to Supabase
 |---|---|---|
 | `npm run typecheck` | TypeScript | Node |
 | `npm run lint` | ESLint | Node |
-| `npm test` | 24 unit tests: colour rules, recommendations, composition geometry, statistics, validation | Node |
-| `npm run test:db` | 44 checks of constraints, RLS, storage policies and RPCs | PostgreSQL 16, bash |
-| `npm run test:e2e` | 29 browser workflows at several screen sizes | PostgreSQL 16, bash, Playwright Chromium |
+| `npm test` | 30 unit tests: colour rules, recommendations, composition geometry, statistics, validation | Node |
+| `npm run test:db` | 50 checks of constraints, RLS, storage policies and RPCs | PostgreSQL 16, bash |
+| `npm run test:e2e` | 30 browser workflows at several screen sizes | PostgreSQL 16, bash, Playwright Chromium |
 | `npm run build` | Typecheck and production build | Node |
 
 `test:db` and `test:e2e` are written for Linux (use WSL on Windows). They start a throwaway database on port 54329 and never touch your Supabase project. Before the first browser run: `npx playwright install chromium`. Set `PG_BIN` if PostgreSQL's binaries are not in the default location.
@@ -216,6 +217,8 @@ Combinations matching no rule are not suggested. Preferred colours and less-worn
 
 **Plan my week.** On the Suggestions page, one button picks a complete outfit for each of the next 7 days. It cycles through your chosen occasions (or your favourites), prefers the combination that reuses the fewest pieces already used that week, and skips days that already have a plan. Nothing is saved until you press "Save outfits to my planner"; small wardrobes repeat pieces rather than fail.
 
+**Wardrobe catalogue.** Seven categories (Tops, Bottoms, One-Piece and Sets, Outerwear, Footwear, Ethnic / Indian Wear, Accessories) with over 170 sub-types, from saree, lehenga and sherwani to juttis and maang tikka. Each item can also carry optional details: type or cut, fabric, weave or craft (for example Patan Patola, Bandhani), fit, pattern and up to 8 style tags. The detail fields suggest options but accept any text, and search covers them. The lists live in `src/constants/wardrobe.ts` and `src/constants/catalogue.ts`. After adding a sub-type, regenerate the database rule with `node --experimental-strip-types scripts/generate-catalogue-sql.mjs`, put it in a new migration, and the unit test fails if the two ever differ. Built-in mannequin drawings exist only for the original sub-types; everything else shows in the wardrobe and flat-lay, and on the mannequin with your own transparent PNG.
+
 **Style category.** An optional question (Dashboard, then Profile) with Womenswear, Menswear or No preference. It only lists matching subcategories first in the item form and filters, and ranks suggestions slightly lower when they use items from the other section. Nothing is hidden or blocked, and it can be left unanswered or changed any time.
 
 **Deleting.** Deleting a clothing item removes it from outfits and wear records; an existing outfit preview image keeps showing it until the outfit is saved again. Deleting an outfit removes its plans but keeps wear history.
@@ -237,7 +240,7 @@ Combinations matching no rule are not suggested. Preferred colours and less-worn
 | "Setup required" | Fill in `.env` and restart the dev server |
 | "Email address not authorized" | See [Email delivery](#6-email-delivery-important) |
 | Email link says invalid or expired | Request a new one and open it in the same browser |
-| `relation … does not exist` | Apply all five migrations in order |
+| `relation … does not exist` | Apply all six migrations in order |
 | Images fail to upload | Check the four buckets and migration 4 |
 | Google sign-in error | Recheck the redirect URI and enable the provider |
 | 404 on refresh after deploying | Make sure `vercel.json` or `_redirects` was deployed |

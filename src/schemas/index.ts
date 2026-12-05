@@ -24,6 +24,12 @@ export const wardrobeItemSchema = z.object({
   occasions: z.array(z.enum(OCCASIONS)),
   seasons: z.array(z.enum(SEASONS)),
   description: z.string().max(500, 'Keep the description under 500 characters'),
+  variant: z.string().max(60, 'Keep this under 60 characters'),
+  fabric: z.string().max(60, 'Keep this under 60 characters'),
+  craft: z.string().max(60, 'Keep this under 60 characters'),
+  fit: z.string().max(60, 'Keep this under 60 characters'),
+  pattern: z.string().max(60, 'Keep this under 60 characters'),
+  style_tags: z.array(z.string().max(40)).max(8, 'Choose up to 8 styles'),
 }).refine((v) => v.subcategory in CATEGORIES[v.category].subs, { path: ['subcategory'], message: 'Choose a subcategory' })
 export type WardrobeItemValues = z.infer<typeof wardrobeItemSchema>
 

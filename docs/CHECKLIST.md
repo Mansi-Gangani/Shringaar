@@ -34,6 +34,8 @@ Legend: [x] implemented and verified locally · [ ] still needs verification
 - [x] Statistics from database records
 - [x] Dashboard, profile, avatar, preferences, account deletion
 - [x] Plan my week: automatic non-repeating outfits for 7 days, saved to the planner on request
+- [x] Expanded catalogue with Indian wear, weaves and crafts, and optional item details
+- [ ] Catalogue stored in the database so styles can be added without a deployment
 - [x] Optional style category: ordering and ranking only, nothing hidden
 - [ ] Style category on Supabase Cloud (run migration 5 first)
 

@@ -1,5 +1,5 @@
 import { colorInfo, type ColorKey } from '@/constants/colors'
-import { leaning, type Occasion, type Season } from '@/constants/wardrobe'
+import { leaning, roleOf, type Occasion, type Role, type Season } from '@/constants/wardrobe'
 import type { WardrobeItem } from '@/types'
 
 /* Rule-based outfit suggestions. No AI service is involved.
@@ -65,9 +65,9 @@ function shuffle<T>(a: T[], random: () => number): T[] {
 export function recommend(wardrobe: WardrobeItem[], req: RecommendationRequest): RecommendationResult {
   const random = req.random ?? Math.random
   const pool = eligibleItems(wardrobe, req.occasion, req.season)
-  const of = (c: WardrobeItem['category']) => shuffle(pool.filter((i) => i.category === c), random)
-  const tops = of('tops'), bottoms = of('bottoms'), onePiece = of('one-piece'), shoes = of('footwear')
-  const layers = of('outerwear'), extras = of('accessories')
+  const of = (r: Role) => shuffle(pool.filter((i) => roleOf(i.category, i.subcategory) === r), random)
+  const tops = of('top'), bottoms = of('bottom'), onePiece = of('one-piece'), shoes = of('footwear')
+  const layers = of('outerwear'), extras = of('accessory')
 
   const context = [req.occasion && `tagged “${req.occasion}”`, req.season && `suited to ${req.season}`].filter(Boolean).join(' and ')
   const missing: string[] = []

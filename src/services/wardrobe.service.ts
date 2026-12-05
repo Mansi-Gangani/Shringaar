@@ -20,7 +20,7 @@ export function likeTerm(term: string): string {
 
 export async function listItems(f: WardrobeFilters, page: number): Promise<{ items: WardrobeItem[]; total: number }> {
   let q = supabase.from('wardrobe_items').select('*', { count: 'exact' })
-  if (f.search.trim()) { const t = likeTerm(f.search); q = q.or(`name.ilike.${t},description.ilike.${t}`) }
+  if (f.search.trim()) { const t = likeTerm(f.search); q = q.or(['name', 'description', 'variant', 'fabric', 'craft', 'pattern'].map((c) => `${c}.ilike.${t}`).join(',')) }
   if (f.category) q = q.eq('category', f.category)
   if (f.subcategory) q = q.eq('subcategory', f.subcategory)
   if (f.color) q = q.or(`primary_color.eq.${f.color},secondary_color.eq.${f.color}`)

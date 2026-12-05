@@ -44,6 +44,12 @@ export function ItemDetails() {
               <Row label="Colours">{[item.primary_color, item.secondary_color].map((c) => c && <span key={c} className="flex items-center gap-1.5"><Swatch color={c} />{COLORS[c].label}</span>)}</Row>
               <Row label="Occasions">{item.occasions.length ? item.occasions.map((o) => <Badge key={o}>{titleCase(o)}</Badge>) : 'None tagged'}</Row>
               <Row label="Seasons">{item.seasons.length ? item.seasons.map((s) => <Badge key={s}>{titleCase(s)}</Badge>) : 'All seasons'}</Row>
+              {item.variant && <Row label="Type or cut">{item.variant}</Row>}
+              {item.fabric && <Row label="Fabric">{item.fabric}</Row>}
+              {item.craft && <Row label="Weave or craft">{item.craft}</Row>}
+              {item.fit && <Row label="Fit">{item.fit}</Row>}
+              {item.pattern && <Row label="Pattern">{item.pattern}</Row>}
+              {item.style_tags.length > 0 && <Row label="Style">{item.style_tags.map((s) => <Badge key={s}>{s}</Badge>)}</Row>}
               <Row label="Times worn">{item.times_worn}</Row>
               <Row label="Mannequin">{!item.mannequin_asset_url ? 'No compatible asset' : item.mannequin_asset_url.startsWith('builtin:') ? 'Generic template' : 'Custom PNG'}</Row>
               <Row label="Added">{formatDate(item.created_at)}</Row>

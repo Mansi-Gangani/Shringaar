@@ -288,7 +288,7 @@ try {
     await page.reload(); assert.equal(await label('Style category (optional)').inputValue(), 'male')
     await go('/app/wardrobe/new'); await label('Category').selectOption('bottoms')
     const male = await page.locator('select optgroup[label="More options"] option').allTextContents()
-    assert.deepEqual(male, ['Skirts'])
+    assert.ok(male.includes('Skirts') && !male.includes('Jeans'), 'women-leaning options move under More options')
   })
   await step('profile, avatar, preferences and theme persist', async () => {
     await go('/app/profile'); await label('Full name').fill('Asha R'); await label('Your style, in your words').fill('Earthy and relaxed'); await button('Save profile').click(); await toast('Profile saved')
@@ -339,6 +339,20 @@ try {
     await button('Take photo').click(); await button('Continue', page.getByRole('dialog')).click()
     await page.getByRole('alert').filter({ hasText: 'Camera access was blocked' }).waitFor()
     await button('Close', page.getByRole('dialog')).first().click()
+  })
+  await step('Indian wear: ethnic category with saree, lehenga and salwar; shows in the wardrobe', async () => {
+    await go('/app/wardrobe/new'); await label('Category').selectOption('ethnic')
+    const all = await label('Subcategory').locator('option').allTextContents()
+    for (const s of ['Saree', 'Lehenga', 'Salwar Suit', 'Kurta', 'Sherwani']) assert.ok(all.includes(s), `${s} is available`)
+    await addItem({ name: 'Maroon Silk Saree', category: 'ethnic', sub: 'saree', color: 'maroon', hex: '#7b1f33', occasions: ['Festive'], mannequin: false })
+    await go('/app/wardrobe'); await button('Filters').click(); await label('Category').selectOption('ethnic'); await page.getByText('Maroon Silk Saree').waitFor()
+    // Optional details: suggestions plus free text, shown on the item and searchable.
+    await go('/app/wardrobe/new'); await page.getByLabel('Clothing image').setInputFiles(await photo('#c5332f'))
+    await label('Name').fill('Patola Lehenga'); await label('Category').selectOption('ethnic'); await label('Subcategory').selectOption('lehenga'); await label('Primary colour').selectOption('red')
+    await label('Type or cut').fill('Mermaid / fishtail'); await label('Weave or craft').fill('Patan Patola'); await label('Fabric').fill('Silk'); await button('Bridal').click()
+    await button('Save item').click(); await heading('Patola Lehenga')
+    await page.getByText('Patan Patola').first().waitFor(); await page.getByText('Mermaid / fishtail').waitFor(); await page.getByText('Bridal', { exact: true }).waitFor()
+    await go('/app/wardrobe'); await label('Search wardrobe').fill('patan'); await page.getByText('Patola Lehenga').waitFor()
   })
   await step('no horizontal overflow on phone, tablet, laptop and desktop', async () => {
     const outfitHref = await (async () => { await go('/app/outfits'); await page.locator('main article a').first().waitFor(); return page.locator('main article a').first().getAttribute('href') })()
