@@ -108,4 +108,12 @@ select t.ok((select bool_and(times_worn=0) from public.wardrobe_items), 'removin
 select public.delete_own_account();
 reset role;
 select t.ok((select count(*) from public.profiles)=1 and (select count(*) from public.wardrobe_items)=0, 'account deletion cascades and spares others');
+-- sign-up metadata: valid style category is kept, anything else is ignored
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('cccccccc-0000-0000-0000-000000000003', 'c@example.com', '{"full_name":"Cy","style_category":"female"}'),
+  ('dddddddd-0000-0000-0000-000000000004', 'd@example.com', '{"full_name":"Di","style_category":"hacker"}');
+select t.ok((select style_category from public.profiles where id='cccccccc-0000-0000-0000-000000000003')='female', 'sign-up style category reaches the profile');
+select t.ok((select style_category from public.profiles where id='dddddddd-0000-0000-0000-000000000004') is null, 'invalid sign-up style category is ignored');
+delete from auth.users where id in ('cccccccc-0000-0000-0000-000000000003','dddddddd-0000-0000-0000-000000000004');
 select count(*) || ' database checks passed' as result from t.results;

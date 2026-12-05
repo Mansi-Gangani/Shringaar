@@ -37,7 +37,7 @@ Legend: [x] implemented and verified locally · [ ] still needs verification
 - [x] Expanded catalogue with Indian wear, weaves and crafts, and optional item details
 - [ ] Catalogue stored in the database so styles can be added without a deployment
 - [x] Optional style category: ordering and ranking only, nothing hidden
-- [ ] Style category on Supabase Cloud (run migration 5 first)
+- [ ] Style category on Supabase Cloud (run migrations 5 and 7 first): choose it on Create account, then confirm the Profile shows it
 
 ## Phase 6: Finalisation
 - [x] Typecheck, lint, production build

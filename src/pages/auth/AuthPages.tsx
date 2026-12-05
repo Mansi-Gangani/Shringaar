@@ -7,7 +7,8 @@ import { toast } from 'sonner'
 import type { z } from 'zod'
 import { PageLoader } from '@/components/common/states'
 import { Button } from '@/components/ui/button'
-import { Field, Input } from '@/components/ui/field'
+import { Field, Input, Select } from '@/components/ui/field'
+import { STYLE_CATEGORIES } from '@/constants/wardrobe'
 import { emailSchema, loginSchema, newPasswordSchema, registerSchema } from '@/schemas'
 import * as authService from '@/services/auth.service'
 import { configProblem } from '@/services/supabase/config'
@@ -69,7 +70,7 @@ export function Login() {
 }
 
 export function Register() {
-  const form = useForm<z.infer<typeof registerSchema>>({ resolver: zodResolver(registerSchema), defaultValues: { fullName: '', email: '', password: '', confirm: '' } })
+  const form = useForm<z.infer<typeof registerSchema>>({ resolver: zodResolver(registerSchema), defaultValues: { fullName: '', email: '', password: '', confirm: '', styleCategory: '' } })
   const { error, run } = useSubmit()
   const navigate = useNavigate()
   const { errors, isSubmitting } = form.formState
@@ -77,7 +78,7 @@ export function Register() {
     <>
       <Title title="Create your account" sub="Your style, beautifully yours." />
       <form noValidate className="space-y-4" onSubmit={form.handleSubmit((v) => run(async () => {
-        const { needsVerification } = await authService.signUp(v.email, v.password, v.fullName)
+        const { needsVerification } = await authService.signUp(v.email, v.password, v.fullName, v.styleCategory)
         if (needsVerification) navigate('/verify-email', { state: { email: v.email } })
       }))}>
         <FormError>{error}</FormError>
@@ -85,6 +86,12 @@ export function Register() {
         <Field label="Email" error={errors.email?.message}><Input type="email" autoComplete="email" {...form.register('email')} /></Field>
         <Field label="Password" error={errors.password?.message} hint="At least 8 characters with a letter and a number"><Input type="password" autoComplete="new-password" {...form.register('password')} /></Field>
         <Field label="Confirm password" error={errors.confirm?.message}><Input type="password" autoComplete="new-password" {...form.register('confirm')} /></Field>
+        <Field label="Style category (optional)" hint="Only decides which options are shown first. Nothing is ever hidden, and you can change it later.">
+          <Select {...form.register('styleCategory')}>
+            <option value="">Choose later</option>
+            {STYLE_CATEGORIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </Select>
+        </Field>
         <Button type="submit" className="w-full" loading={isSubmitting} disabled={blocked}>Create account</Button>
       </form>
       <GoogleButton />

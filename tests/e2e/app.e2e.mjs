@@ -374,9 +374,12 @@ try {
   await step('a second user sees nothing of the first, even by direct URL', async () => {
     await go('/app/wardrobe'); await page.locator('main ul a').first().waitFor(); const itemHref = await page.locator('main ul a').first().getAttribute('href')
     await button('Log out').click(); await heading('Welcome back')
-    await go('/register'); await label('Full name').fill('Bilal'); await label('Email').fill('bilal@example.com'); await label('Password').fill('wardrobe123'); await label('Confirm password').fill('wardrobe123')
+    await go('/register'); await label('Full name').fill('Bilal'); await label('Email').fill('bilal@example.com'); await label('Password').fill('wardrobe123'); await label('Confirm password').fill('wardrobe123'); await label('Style category (optional)').selectOption('male')
     await button('Create account').click(); await heading('Verify your email'); await page.goto(await mailLink('bilal@example.com', 'signup')); await heading('Email verified')
     await go('/app'); await heading('Welcome, Bilal'); assert.equal(await stat('Wardrobe items'), '0'); assert.equal(await stat('Saved outfits'), '0')
+    assert.equal(await page.getByRole('region', { name: 'Style category question' }).count(), 0, 'sign-up choice means no question on the dashboard')
+    await go('/app/profile'); assert.equal(await label('Style category (optional)').inputValue(), 'male')
+    await go('/app')
     await go(itemHref); await page.getByText('Item not found').waitFor()
   })
   await step('account deletion removes the account', async () => {

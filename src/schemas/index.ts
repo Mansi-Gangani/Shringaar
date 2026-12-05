@@ -10,6 +10,7 @@ export const loginSchema = z.object({ email, password: z.string().min(1, 'Enter 
 export const registerSchema = z.object({
   fullName: z.string().trim().min(1, 'Enter your name').max(80),
   email, password: passwordRule, confirm: z.string(),
+  styleCategory: z.enum(['', 'male', 'female', 'any']),
 }).refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'Passwords do not match' })
 export const emailSchema = z.object({ email })
 export const newPasswordSchema = z.object({ password: passwordRule, confirm: z.string() })
