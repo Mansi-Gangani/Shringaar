@@ -44,9 +44,6 @@ export async function saveOutfit(userId: string, input: SaveOutfitInput): Promis
 export async function setFavorite(id: string, is_favorite: boolean): Promise<void> {
   unwrap(await supabase.from('outfits').update({ is_favorite }).eq('id', id).select('id').single())
 }
-export async function updateOutfitMeta(id: string, title: string, occasion: Occasion | null): Promise<void> {
-  unwrap(await supabase.from('outfits').update({ title, occasion }).eq('id', id).select('id').single())
-}
 export async function deleteOutfit(outfit: Outfit): Promise<void> {
   unwrap(await supabase.from('outfits').delete().eq('id', outfit.id).select('id').single())
   await removeFiles('outfit-previews', [outfit.preview_image_url])

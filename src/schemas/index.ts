@@ -3,7 +3,7 @@ import { COLOR_KEYS } from '@/constants/colors'
 import { CATEGORIES, CATEGORY_KEYS, OCCASIONS, SEASONS, type Category } from '@/constants/wardrobe'
 
 const email = z.string().trim().min(1, 'Enter your email').email('Enter a valid email address')
-export const passwordRule = z.string().min(8, 'Use at least 8 characters').max(72, 'Use at most 72 characters')
+const passwordRule = z.string().min(8, 'Use at least 8 characters').max(72, 'Use at most 72 characters')
   .regex(/[A-Za-z]/, 'Include a letter').regex(/\d/, 'Include a number')
 
 export const loginSchema = z.object({ email, password: z.string().min(1, 'Enter your password') })
@@ -51,7 +51,7 @@ export const plannerSchema = z.object({
 })
 
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 export function validateImageFile(file: { type: string; size: number }, maxBytes = MAX_UPLOAD_BYTES): string | null {
   if (!IMAGE_TYPES.includes(file.type)) return 'Only JPG, PNG and WEBP images are supported.'
   if (file.size === 0) return 'This file is empty.'

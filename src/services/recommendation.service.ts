@@ -16,7 +16,7 @@ import type { WardrobeItem } from '@/types'
 export const SCHEMES = ['neutral', 'monochromatic', 'analogous', 'complementary', 'warm', 'cool'] as const
 export type Scheme = (typeof SCHEMES)[number]
 
-export const hueDistance = (a: number, b: number) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d }
+const hueDistance = (a: number, b: number) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d }
 
 export function matchingSchemes(colors: ColorKey[]): Scheme[] {
   if (!colors.length) return []
@@ -44,7 +44,7 @@ export interface Recommendation { key: string; items: WardrobeItem[]; scheme: Sc
 export interface RecommendationResult { suggestions: Recommendation[]; reason: string | null }
 
 /** Occasion must be tagged on the item. An item with no season tags counts as all-season. */
-export const eligibleItems = (items: WardrobeItem[], occasion: Occasion | '', season: Season | '') =>
+const eligibleItems = (items: WardrobeItem[], occasion: Occasion | '', season: Season | '') =>
   items.filter((i) => (!occasion || i.occasions.includes(occasion)) && (!season || i.seasons.length === 0 || i.seasons.includes(season)))
 
 const SCHEME_TEXT: Record<Scheme, string> = {

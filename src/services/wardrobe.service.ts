@@ -4,7 +4,7 @@ import { PAGE_SIZE, type Category, type Occasion, type Season } from '@/constant
 import type { ColorKey } from '@/constants/colors'
 import type { WardrobeItem } from '@/types'
 
-export type WardrobeSort = 'newest' | 'oldest' | 'most-worn' | 'least-worn' | 'name'
+type WardrobeSort = 'newest' | 'oldest' | 'most-worn' | 'least-worn' | 'name'
 export interface WardrobeFilters {
   search: string; category: Category | ''; subcategory: string; color: ColorKey | ''
   occasion: Occasion | ''; season: Season | ''; sort: WardrobeSort
@@ -12,7 +12,7 @@ export interface WardrobeFilters {
 export type WardrobeInput = Omit<WardrobeItem, 'id' | 'user_id' | 'times_worn' | 'created_at' | 'updated_at'>
 
 /** Quotes a user's search term so it is safe inside a PostgREST `or` filter. */
-export function likeTerm(term: string): string {
+function likeTerm(term: string): string {
   // `%`, `_` and `\` are matched literally; PostgREST treats `*` as `%`, so it becomes `_`.
   const literal = term.trim().replace(/[\\%_]/g, (c) => `\\${c}`).replace(/\*/g, '_')
   return `"%${literal.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}%"`

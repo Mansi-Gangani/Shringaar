@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import type { z } from 'zod'
 import { PageLoader } from '@/components/common/states'
 import { Button } from '@/components/ui/button'
-import { Field, Input, Select } from '@/components/ui/field'
+import { Field, Input, PasswordInput, Select } from '@/components/ui/field'
 import { STYLE_CATEGORIES } from '@/constants/wardrobe'
 import { emailSchema, loginSchema, newPasswordSchema, registerSchema } from '@/schemas'
 import * as authService from '@/services/auth.service'
@@ -58,7 +58,7 @@ export function Login() {
       <form noValidate className="space-y-4" onSubmit={form.handleSubmit((v) => run(() => authService.signIn(v.email, v.password)))}>
         <FormError>{error ?? urlError()}</FormError>
         <Field label="Email" error={errors.email?.message}><Input type="email" autoComplete="email" {...form.register('email')} /></Field>
-        <Field label="Password" error={errors.password?.message}><Input type="password" autoComplete="current-password" {...form.register('password')} /></Field>
+        <Field label="Password" error={errors.password?.message}><PasswordInput autoComplete="current-password" {...form.register('password')} /></Field>
         <div className="text-right text-sm"><TextLink to="/forgot-password">Forgot password?</TextLink></div>
         <Button type="submit" className="w-full" loading={isSubmitting} disabled={blocked}>Log in</Button>
       </form>
@@ -84,8 +84,8 @@ export function Register() {
         <FormError>{error}</FormError>
         <Field label="Full name" error={errors.fullName?.message}><Input autoComplete="name" {...form.register('fullName')} /></Field>
         <Field label="Email" error={errors.email?.message}><Input type="email" autoComplete="email" {...form.register('email')} /></Field>
-        <Field label="Password" error={errors.password?.message} hint="At least 8 characters with a letter and a number"><Input type="password" autoComplete="new-password" {...form.register('password')} /></Field>
-        <Field label="Confirm password" error={errors.confirm?.message}><Input type="password" autoComplete="new-password" {...form.register('confirm')} /></Field>
+        <Field label="Password" error={errors.password?.message} hint="At least 8 characters with a letter and a number"><PasswordInput autoComplete="new-password" {...form.register('password')} /></Field>
+        <Field label="Confirm password" error={errors.confirm?.message}><PasswordInput autoComplete="new-password" {...form.register('confirm')} /></Field>
         <Field label="Style category (optional)" hint="Only decides which options are shown first. Nothing is ever hidden, and you can change it later.">
           <Select {...form.register('styleCategory')}>
             <option value="">Choose later</option>
@@ -150,8 +150,8 @@ export function ResetPassword() {
         navigate('/app', { replace: true })
       }))}>
         <FormError>{error}</FormError>
-        <Field label="New password" error={errors.password?.message}><Input type="password" autoComplete="new-password" {...form.register('password')} /></Field>
-        <Field label="Confirm new password" error={errors.confirm?.message}><Input type="password" autoComplete="new-password" {...form.register('confirm')} /></Field>
+        <Field label="New password" error={errors.password?.message}><PasswordInput autoComplete="new-password" {...form.register('password')} /></Field>
+        <Field label="Confirm new password" error={errors.confirm?.message}><PasswordInput autoComplete="new-password" {...form.register('confirm')} /></Field>
         <Button type="submit" className="w-full" loading={isSubmitting}>Update password</Button>
       </form>
     </>

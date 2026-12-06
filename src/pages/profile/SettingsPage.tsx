@@ -9,7 +9,7 @@ import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Modal } from '@/components/ui/dialog'
-import { Field, Input } from '@/components/ui/field'
+import { Field, Input, PasswordInput } from '@/components/ui/field'
 import { useAction } from '@/hooks/queries'
 import { newPasswordSchema } from '@/schemas'
 import { signOut, updatePassword } from '@/services/auth.service'
@@ -34,8 +34,8 @@ export function SettingsPage() {
         <Card>
           <h2 className="mb-3 font-semibold">Change password</h2>
           <form noValidate className="space-y-4" onSubmit={form.handleSubmit((v) => password.mutate(v))}>
-            <Field label="New password" error={errors.password?.message}><Input type="password" autoComplete="new-password" {...form.register('password')} /></Field>
-            <Field label="Confirm new password" error={errors.confirm?.message}><Input type="password" autoComplete="new-password" {...form.register('confirm')} /></Field>
+            <Field label="New password" error={errors.password?.message}><PasswordInput autoComplete="new-password" {...form.register('password')} /></Field>
+            <Field label="Confirm new password" error={errors.confirm?.message}><PasswordInput autoComplete="new-password" {...form.register('confirm')} /></Field>
             <Button type="submit" loading={password.isPending}>Update password</Button>
           </form>
         </Card>

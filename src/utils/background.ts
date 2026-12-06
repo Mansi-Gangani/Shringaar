@@ -9,7 +9,7 @@ export type CutoutResult =
   | { ok: true; data: Uint8ClampedArray; width: number; height: number; removedShare: number }
   | { ok: false; reason: 'transparent' | 'busy' | 'garment-matches' | 'nothing' }
 
-export const CUTOUT_MESSAGES = {
+const CUTOUT_MESSAGES = {
   transparent: 'This photo already has a transparent background.',
   busy: 'The background is not plain enough to remove automatically, so the original photo is kept. A plain wall or sheet works best.',
   'garment-matches': 'The clothing is too close to the background colour to separate safely, so the original photo is kept.',

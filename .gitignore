@@ -1,8 +1,9 @@
 node_modules
 dist
+dist-e2e
 .env
 .env.*
 !.env.example
 *.log
+*.tsbuildinfo
 tests/e2e/screenshots
-dist-e2e

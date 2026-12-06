@@ -1,4 +1,4 @@
-export type Tone = 'neutral' | 'warm' | 'cool'
+type Tone = 'neutral' | 'warm' | 'cool'
 interface ColorInfo { label: string; hex: string; tone: Tone; /** Position on the painter's (RYB) wheel */ hue?: number; family?: string }
 
 /** Keys must match the database `valid_colors` constraint. */

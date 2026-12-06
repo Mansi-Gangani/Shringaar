@@ -1,5 +1,5 @@
 import { fetchAll, supabase, unwrap } from './supabase/client'
-import type { PlannerEntry, WearLog, WearLogItem } from '@/types'
+import type { PlannerEntry, WearLog } from '@/types'
 
 export async function listEntries(from: string, to: string): Promise<PlannerEntry[]> {
   return unwrap<PlannerEntry[]>(await supabase.from('planner_entries').select('*').gte('planned_date', from).lte('planned_date', to).order('planned_date'))
@@ -23,8 +23,6 @@ export async function markWorn(outfitId: string, date: string): Promise<void> {
 }
 export const listWearLogs = () =>
   fetchAll<WearLog>((a, b) => supabase.from('wear_logs').select('*').order('worn_date', { ascending: false }).order('id').range(a, b))
-export const listWearLogItems = () =>
-  fetchAll<WearLogItem>((a, b) => supabase.from('wear_log_items').select('*').order('wear_log_id').order('wardrobe_item_id').range(a, b))
 export async function deleteWearLog(id: string): Promise<void> {
   unwrap(await supabase.from('wear_logs').delete().eq('id', id).select('id').single())
 }
