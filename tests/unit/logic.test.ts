@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { describe, expect, it } from 'vitest'
 import { BUILTIN_TEMPLATES, slotFor } from '@/constants/mannequin'
-import { CATEGORIES, CATEGORY_KEYS, roleOf, splitSubcategories, subcategoriesOf } from '@/constants/wardrobe'
+import { CATEGORIES, CATEGORY_KEYS, fitsStyle, roleOf, subcategoriesFor, subcategoriesOf } from '@/constants/wardrobe'
 import { addPlacement, equip, fromPixels, moveLayer, placementsToSelection, selectionToPlacements, toPixels } from '@/features/outfit-studio/composition'
 import { validateImageFile, wardrobeItemSchema } from '@/schemas'
 import { computeStatistics } from '@/services/analytics.service'
@@ -15,7 +15,7 @@ import { existsSync } from 'node:fs'
 
 let n = 0
 const item = (p: Partial<WardrobeItem>): WardrobeItem => ({
-  id: `i${++n}`, user_id: 'u', name: `Item ${n}`, category: 'tops', subcategory: 't-shirts', primary_color: 'white', secondary_color: null,
+  id: `i${++n}`, user_id: 'u', name: `Item ${n}`, category: 'tops', subcategory: 't-shirts', primary_color: 'white', secondary_color: null, primary_color_name: null, primary_color_hex: null, secondary_color_name: null, secondary_color_hex: null,
   occasions: ['casual'], seasons: [], description: null, image_url: 'u/x.png', mannequin_asset_url: null, variant: null, fabric: null, craft: null, fit: null, pattern: null, style_tags: [], times_worn: 0,
   created_at: '2026-01-01', updated_at: '2026-01-01', ...p,
 })
@@ -76,20 +76,36 @@ describe('style category', () => {
     item({ id: 'skirt', category: 'bottoms', subcategory: 'skirts', primary_color: 'blue' }),
   ]
   const first = (style: 'male' | 'female' | 'any' | null) => recommend(wardrobe, { occasion: '', season: '', scheme: '', count: 1, styleCategory: style, random: rng() }).suggestions[0].items.map((i) => i.id)
-  it('ranks matching items first but never removes the others', () => {
-    expect(first('male')).toContain('bottom')
-    expect(recommend(wardrobe, { occasion: '', season: '', scheme: '', count: 10, styleCategory: 'male' }).suggestions.some((s) => s.items.some((i) => i.id === 'skirt'))).toBe(true)
+  it('leaves out clothing of the other section but keeps shared pieces', () => {
+    const ids = (style: 'male' | 'female') => recommend(wardrobe, { occasion: '', season: '', scheme: '', count: 20, styleCategory: style }).suggestions.flatMap((s) => s.items.map((i) => i.id))
+    expect(ids('male')).toContain('bottom')
+    expect(ids('male')).not.toContain('skirt')
+    expect(ids('female')).toContain('skirt')
+  })
+  it('hides menswear from women and womenswear from men in suggestions', () => {
+    const w = [
+      item({ id: 'tie', category: 'accessories', subcategory: 'ties', primary_color: 'navy' }),
+      item({ id: 'dress', category: 'one-piece', subcategory: 'dresses', primary_color: 'navy' }),
+      item({ id: 'shoe2', category: 'footwear', subcategory: 'sneakers' }),
+    ]
+    const all = (style: 'male' | 'female' | 'any' | null) => recommend(w, { occasion: '', season: '', scheme: '', count: 20, styleCategory: style }).suggestions.flatMap((s) => s.items.map((i) => i.id))
+    expect(all('female')).not.toContain('tie'); expect(all('female')).toContain('dress')
+    expect(all('male')).not.toContain('dress')
+    expect(all('any')).toContain('dress'); expect(all(null)).toContain('dress')
   })
   it('is neutral when unset or no preference', () => {
     expect(first(null)).toEqual(first('any'))
   })
-  it('splits subcategories without dropping any', () => {
+  it('filters clothing types by style, but keeps the one being edited', () => {
     const all = subcategoriesOf('bottoms')
-    const [a, b] = splitSubcategories(all, 'male')
-    expect([...a, ...b].length).toBe(all.length)
-    expect(b.map(([v]) => v)).toContain('skirts')
-    expect(splitSubcategories(all, 'any')).toEqual([all, []])
-    expect(splitSubcategories(all, null)).toEqual([all, []])
+    const male = subcategoriesFor(all, 'male').map(([v]) => v)
+    expect(male).not.toContain('skirts'); expect(male).toContain('jeans')
+    expect(subcategoriesFor(all, 'male', 'skirts').map(([v]) => v)).toContain('skirts')
+    expect(subcategoriesFor(all, 'any')).toEqual(all)
+    expect(subcategoriesFor(all, null)).toEqual(all)
+    expect(subcategoriesFor(subcategoriesOf('footwear'), 'female').map(([v]) => v)).toContain('heels')
+    expect(subcategoriesFor(subcategoriesOf('footwear'), 'male').map(([v]) => v)).not.toContain('heels')
+    expect(fitsStyle('sherwani', 'female')).toBe(false); expect(fitsStyle('saree', 'male')).toBe(false); expect(fitsStyle('jeans', 'female')).toBe(true)
   })
 })
 
@@ -157,13 +173,14 @@ describe('Indian wear', () => {
     const r = recommend([saree, jutti], { occasion: 'festive', season: '', scheme: '', count: 3, random: rng() })
     expect(r.suggestions[0].items.map((i) => i.id).sort()).toEqual(['jutti', 'saree'])
   })
-  it('pairs a kurta with a churidar and shoes, and keeps menswear first for men', () => {
+  it('pairs a kurta with a churidar and shoes, and shows menswear only to men', () => {
     const kurta = item({ id: 'kurta', category: 'ethnic', subcategory: 'kurta', primary_color: 'cream', occasions: ['festive'] })
     const churidar = item({ id: 'ch', category: 'ethnic', subcategory: 'churidar', primary_color: 'beige', occasions: ['festive'] })
     expect(recommend([kurta, churidar, jutti], { occasion: 'festive', season: '', scheme: '', count: 1, random: rng() }).suggestions[0].items).toHaveLength(3)
-    const [first, rest] = splitSubcategories(subcategoriesOf('ethnic'), 'male')
-    expect(first.map(([v]) => v)).toContain('kurta'); expect(rest.map(([v]) => v)).toEqual(expect.arrayContaining(['saree', 'lehenga']))
-    expect(first.length + rest.length).toBe(subcategoriesOf('ethnic').length)
+    const men = subcategoriesFor(subcategoriesOf('ethnic'), 'male').map(([v]) => v)
+    expect(men).toContain('kurta'); expect(men).not.toContain('saree'); expect(men).not.toContain('lehenga')
+    const women = subcategoriesFor(subcategoriesOf('ethnic'), 'female').map(([v]) => v)
+    expect(women).toContain('saree'); expect(women).not.toContain('sherwani')
   })
 })
 
@@ -268,7 +285,7 @@ describe('statistics, dates and validation', () => {
     expect(validateImageFile({ type: 'image/gif', size: 10 })).toMatch(/JPG/)
     expect(validateImageFile({ type: 'image/png', size: 11 * 1024 * 1024 })).toMatch(/10 MB/)
     expect(validateImageFile({ type: 'image/webp', size: 100 })).toBeNull()
-    const form = { name: 'x', category: 'tops', subcategory: 'jeans', primary_color: 'red', secondary_color: '', occasions: [], seasons: [], description: '', variant: '', fabric: '', craft: '', fit: '', pattern: '', style_tags: [] }
+    const form = { name: 'x', category: 'tops', subcategory: 'jeans', primary_color: 'red', primary_color_name: 'Red', primary_color_hex: '#ff0000', secondary_color: '', secondary_color_name: '', secondary_color_hex: '', occasions: [], seasons: [], description: '', variant: '', fabric: '', craft: '', fit: '', pattern: '', style_tags: [] }
     expect(wardrobeItemSchema.safeParse(form).success).toBe(false)
     expect(wardrobeItemSchema.safeParse({ ...form, subcategory: 'shirts' }).success).toBe(true)
   })

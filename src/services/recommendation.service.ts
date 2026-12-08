@@ -1,5 +1,5 @@
 import { colorInfo, type ColorKey } from '@/constants/colors'
-import { leaning, roleOf, type Occasion, type Role, type Season } from '@/constants/wardrobe'
+import { fitsStyle, roleOf, type Occasion, type Role, type Season } from '@/constants/wardrobe'
 import type { WardrobeItem } from '@/types'
 
 /* Rule-based outfit suggestions. No AI service is involved.
@@ -44,8 +44,8 @@ export interface Recommendation { key: string; items: WardrobeItem[]; scheme: Sc
 export interface RecommendationResult { suggestions: Recommendation[]; reason: string | null }
 
 /** Occasion must be tagged on the item. An item with no season tags counts as all-season. */
-const eligibleItems = (items: WardrobeItem[], occasion: Occasion | '', season: Season | '') =>
-  items.filter((i) => (!occasion || i.occasions.includes(occasion)) && (!season || i.seasons.length === 0 || i.seasons.includes(season)))
+const eligibleItems = (items: WardrobeItem[], occasion: Occasion | '', season: Season | '', style: RecommendationRequest['styleCategory']) =>
+  items.filter((i) => (!occasion || i.occasions.includes(occasion)) && (!season || i.seasons.length === 0 || i.seasons.includes(season)) && fitsStyle(i.subcategory, style))
 
 const SCHEME_TEXT: Record<Scheme, string> = {
   neutral: 'An all-neutral palette that is easy to wear',
@@ -64,7 +64,7 @@ function shuffle<T>(a: T[], random: () => number): T[] {
 
 export function recommend(wardrobe: WardrobeItem[], req: RecommendationRequest): RecommendationResult {
   const random = req.random ?? Math.random
-  const pool = eligibleItems(wardrobe, req.occasion, req.season)
+  const pool = eligibleItems(wardrobe, req.occasion, req.season, req.styleCategory)
   const of = (r: Role) => shuffle(pool.filter((i) => roleOf(i.category, i.subcategory) === r), random)
   const tops = of('top'), bottoms = of('bottom'), onePiece = of('one-piece'), shoes = of('footwear')
   const layers = of('outerwear'), extras = of('accessory')
@@ -119,13 +119,12 @@ export function recommend(wardrobe: WardrobeItem[], req: RecommendationRequest):
     // Favour preferred colours and under-worn pieces, with some randomness for variety.
     const favourite = items.filter((i) => preferred.has(i.primary_color)).length / items.length
     const fresh = items.reduce((sum, i) => sum + 1 / (1 + i.times_worn), 0) / items.length
-    const styleMismatch = req.styleCategory === 'male' || req.styleCategory === 'female' ? items.filter((i) => { const l = leaning(i.subcategory); return l && l !== req.styleCategory }).length : 0
     const parts = [SCHEME_TEXT[scheme]]
     if (req.occasion) parts.push(`every piece is tagged for ${req.occasion}`)
     if (req.season) parts.push(`suitable for ${req.season}`)
     if (favourite > 0) parts.push('includes your preferred colours')
     if (items.some((i) => i.times_worn === 0)) parts.push('brings in something you have not worn yet')
-    scored.push({ key, items, scheme, explanation: `${parts.join('; ')}.`, score: favourite + fresh + random() - styleMismatch * 0.75 })
+    scored.push({ key, items, scheme, explanation: `${parts.join('; ')}.`, score: favourite + fresh + random() })
   }
   if (!scored.length) {
     return { suggestions: [], reason: `Your eligible items do not form ${req.scheme ? `a ${req.scheme}` : 'a compatible'} colour combination. Try another colour option.` }

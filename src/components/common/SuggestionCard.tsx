@@ -1,3 +1,4 @@
+import { primaryShade } from '@/utils/color'
 import { Check, Save } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -5,7 +6,6 @@ import { StorageImage } from '@/components/common/StorageImage'
 import { Button } from '@/components/ui/button'
 import { Badge, Card } from '@/components/ui/card'
 import { Swatch } from '@/components/ui/chips'
-import { COLORS } from '@/constants/colors'
 import { titleCase, type Occasion } from '@/constants/wardrobe'
 import { saveSuggestion } from '@/features/outfit-studio/saveSuggestion'
 import { useAction } from '@/hooks/queries'
@@ -17,7 +17,7 @@ export function SuggestionCard({ suggestion, occasion }: { suggestion: Recommend
   const [savedId, setSavedId] = useState<string | null>(null)
   const { items, scheme } = suggestion
   const save = useAction(() => saveSuggestion(uid, suggestion, occasion), { success: 'Outfit saved', refresh: ['outfits'], onDone: setSavedId })
-  const colors = [...new Set(items.map((i) => i.primary_color))]
+  const colors = [...new Map(items.map((i) => primaryShade(i)).map((s) => [s.hex, s])).values()]
   return (
     <Card className="flex flex-col gap-3" data-testid="suggestion">
       <ul className="grid grid-cols-3 gap-2">
@@ -27,8 +27,8 @@ export function SuggestionCard({ suggestion, occasion }: { suggestion: Recommend
       </ul>
       <div className="flex flex-wrap items-center gap-2">
         <Badge>{titleCase(scheme)}</Badge><Badge>{occasion ? titleCase(occasion) : 'Any occasion'}</Badge>
-        <span className="flex items-center gap-1">{colors.map((c) => <Swatch key={c} color={c} />)}</span>
-        <span className="text-xs text-muted">{colors.map((c) => COLORS[c].label).join(' + ')}</span>
+        <span className="flex items-center gap-1">{colors.map((c) => <Swatch key={c.hex} {...c} />)}</span>
+        <span className="text-xs text-muted">{colors.map((c) => c.name).join(' + ')}</span>
       </div>
       <p className="flex-1 text-sm text-muted">{suggestion.explanation}</p>
       {savedId ? <Button asChild variant="outline"><Link to={`/app/outfits/${savedId}`}><Check />Saved: view outfit</Link></Button>

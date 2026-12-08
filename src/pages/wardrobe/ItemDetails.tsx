@@ -8,11 +8,11 @@ import { Button } from '@/components/ui/button'
 import { Badge, Card } from '@/components/ui/card'
 import { Swatch } from '@/components/ui/chips'
 import { Confirm } from '@/components/ui/dialog'
-import { COLORS } from '@/constants/colors'
 import { CATEGORIES, subcategoryLabel, titleCase } from '@/constants/wardrobe'
 import { useAction, useItem, useOutfits } from '@/hooks/queries'
 import { deleteItem } from '@/services/wardrobe.service'
 import { formatDate } from '@/utils/date'
+import { primaryShade, secondaryShade } from '@/utils/color'
 
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="flex flex-wrap justify-between gap-2 border-b border-border py-2.5 text-sm last:border-0"><dt className="text-muted">{label}</dt><dd className="flex flex-wrap items-center justify-end gap-1.5">{children}</dd></div>
@@ -41,7 +41,7 @@ export function ItemDetails() {
           <Card className="self-start">
             <dl>
               <Row label="Category">{CATEGORIES[item.category].label} · {subcategoryLabel(item.category, item.subcategory)}</Row>
-              <Row label="Colours">{[item.primary_color, item.secondary_color].map((c) => c && <span key={c} className="flex items-center gap-1.5"><Swatch color={c} />{COLORS[c].label}</span>)}</Row>
+              <Row label="Colours">{[primaryShade(item), secondaryShade(item)].map((c) => c && <span key={c.hex} className="flex items-center gap-1.5"><Swatch {...c} />{c.name} <span className="text-xs text-muted">{c.hex}</span></span>)}</Row>
               <Row label="Occasions">{item.occasions.length ? item.occasions.map((o) => <Badge key={o}>{titleCase(o)}</Badge>) : 'None tagged'}</Row>
               <Row label="Seasons">{item.seasons.length ? item.seasons.map((s) => <Badge key={s}>{titleCase(s)}</Badge>) : 'All seasons'}</Row>
               {item.variant && <Row label="Type or cut">{item.variant}</Row>}

@@ -50,3 +50,14 @@ export async function checkMannequinAsset(file: File, width: number, height: num
     URL.revokeObjectURL(url)
   }
 }
+
+/** Pixels of a photo, shrunk so reading them stays fast. Throws when the browser blocks reading the image. */
+export async function readPixels(src: string, maxSide = 480): Promise<ImageData> {
+  const img = await loadImage(src)
+  const ratio = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio)); canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio))
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+  return ctx.getImageData(0, 0, canvas.width, canvas.height)
+}

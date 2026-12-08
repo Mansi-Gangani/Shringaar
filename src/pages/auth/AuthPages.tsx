@@ -86,7 +86,7 @@ export function Register() {
         <Field label="Email" error={errors.email?.message}><Input type="email" autoComplete="email" {...form.register('email')} /></Field>
         <Field label="Password" error={errors.password?.message} hint="At least 8 characters with a letter and a number"><PasswordInput autoComplete="new-password" {...form.register('password')} /></Field>
         <Field label="Confirm password" error={errors.confirm?.message}><PasswordInput autoComplete="new-password" {...form.register('confirm')} /></Field>
-        <Field label="Style category (optional)" hint="Only decides which options are shown first. Nothing is ever hidden, and you can change it later.">
+        <Field label="Style category (optional)" hint="Womenswear hides menswear clothing types, and the other way round. Choose No preference to see everything. You can change it later.">
           <Select {...form.register('styleCategory')}>
             <option value="">Choose later</option>
             {STYLE_CATEGORIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}

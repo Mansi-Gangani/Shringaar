@@ -11,10 +11,12 @@ import { Field, Input, Select, Textarea } from '@/components/ui/field'
 import { CameraCapture } from '@/components/wardrobe/CameraCapture'
 import { ImageDropzone } from '@/components/wardrobe/ImageDropzone'
 import { MannequinAssetField, type AssetChoice } from '@/components/wardrobe/MannequinAssetField'
-import { COLORS, COLOR_KEYS, type ColorKey } from '@/constants/colors'
+import type { ColorKey } from '@/constants/colors'
+import { PhotoColors, ShadeSelect, ShadeSummary, type ColorTarget } from '@/components/wardrobe/ColorPicker'
+import { shadeFromHex, shadeOfItem, type ShadeValue } from '@/utils/shade'
 import { BUILTIN_TEMPLATES } from '@/constants/mannequin'
 import { CRAFTS, FABRICS, FITS, MAX_STYLE_TAGS, PATTERNS, STYLE_TAGS, VARIANTS } from '@/constants/catalogue'
-import { CATEGORIES, CATEGORY_KEYS, OCCASIONS, SEASONS, splitSubcategories, subcategoriesOf } from '@/constants/wardrobe'
+import { CATEGORIES, CATEGORY_KEYS, OCCASIONS, SEASONS, subcategoriesFor, subcategoriesOf } from '@/constants/wardrobe'
 import { useAction, useItem, useProfile } from '@/hooks/queries'
 import { wardrobeItemSchema, type WardrobeItemValues } from '@/schemas'
 import { removeFiles, uploadImage } from '@/services/storage.service'
@@ -56,13 +58,21 @@ function ItemForm({ item }: { item?: WardrobeItem }) {
     resolver: zodResolver(wardrobeItemSchema),
     defaultValues: {
       name: item?.name ?? '', category: item?.category, subcategory: item?.subcategory ?? '',
-      primary_color: item?.primary_color ?? '', secondary_color: item?.secondary_color ?? '',
+      primary_color: item?.primary_color ?? '', primary_color_name: shadeOfItem(item?.primary_color ?? null, item?.primary_color_name ?? null, item?.primary_color_hex ?? null).name, primary_color_hex: shadeOfItem(item?.primary_color ?? null, item?.primary_color_name ?? null, item?.primary_color_hex ?? null).hex,
+      secondary_color: item?.secondary_color ?? '', secondary_color_name: shadeOfItem(item?.secondary_color ?? null, item?.secondary_color_name ?? null, item?.secondary_color_hex ?? null).name, secondary_color_hex: shadeOfItem(item?.secondary_color ?? null, item?.secondary_color_name ?? null, item?.secondary_color_hex ?? null).hex,
       occasions: item?.occasions ?? [], seasons: item?.seasons ?? [], description: item?.description ?? '',
       variant: item?.variant ?? '', fabric: item?.fabric ?? '', craft: item?.craft ?? '', fit: item?.fit ?? '', pattern: item?.pattern ?? '', style_tags: item?.style_tags ?? [],
     },
   })
   const { errors } = form.formState
   const [category, subcategory, occasions, seasons, styleTags] = useWatch({ control: form.control, name: ['category', 'subcategory', 'occasions', 'seasons', 'style_tags'] })
+  const [pKey, pName, pHex, sKey, sName, sHex] = useWatch({ control: form.control, name: ['primary_color', 'primary_color_name', 'primary_color_hex', 'secondary_color', 'secondary_color_name', 'secondary_color_hex'] })
+  const primary: ShadeValue = { key: pKey as ColorKey | '', name: pName, hex: pHex }, secondary: ShadeValue = { key: sKey as ColorKey | '', name: sName, hex: sHex }
+  const [target, setTarget] = useState<ColorTarget>('primary')
+  const setShade = (which: ColorTarget, s: ShadeValue) => {
+    const opts = { shouldDirty: true, shouldValidate: which === 'primary' && form.formState.isSubmitted }
+    form.setValue(`${which}_color`, s.key, opts); form.setValue(`${which}_color_name`, s.name, opts); form.setValue(`${which}_color_hex`, s.hex, opts)
+  }
 
   const save = useAction(async (v: WardrobeItemValues) => {
     const uploaded: { image?: string; asset?: string } = {}
@@ -80,6 +90,7 @@ function ItemForm({ item }: { item?: WardrobeItem }) {
       const input = {
         ...v, name: v.name.trim(), primary_color: v.primary_color as ColorKey,
         secondary_color: (v.secondary_color || null) as ColorKey | null,
+        secondary_color_name: v.secondary_color ? v.secondary_color_name || null : null, secondary_color_hex: v.secondary_color ? v.secondary_color_hex || null : null,
         description: v.description.trim() || null, variant: v.variant.trim() || null, fabric: v.fabric.trim() || null, craft: v.craft.trim() || null,
         fit: v.fit.trim() || null, pattern: v.pattern.trim() || null, style_tags: v.style_tags, image_url: uploaded.image ?? item!.image_url, mannequin_asset_url: mannequin,
       }
@@ -126,6 +137,7 @@ function ItemForm({ item }: { item?: WardrobeItem }) {
             <p role="status" className="text-xs text-muted">{progress < 100 ? `Uploading… ${progress}%` : 'Saving…'}</p>
           </div>
         )}
+        <PhotoColors file={file} storedPath={item?.image_url} target={target} onTarget={setTarget} onPick={(t, hex) => { setShade(t, shadeFromHex(hex)); setTarget(t) }} />
         <MannequinAssetField subcategory={subcategory} value={asset} onChange={setAsset} hasSavedCustom={!!saved && !saved.startsWith('builtin:')} />
       </div>
       <div className="space-y-4">
@@ -140,20 +152,17 @@ function ItemForm({ item }: { item?: WardrobeItem }) {
             {/* Re-mounts when options change so the saved value is selected. */}
             <Select key={category ?? 'none'} disabled={!category} {...form.register('subcategory')}>
               <option value="">Choose…</option>
-              {category && (() => {
-                const [first, rest] = splitSubcategories(subcategoriesOf(category), profile.data?.style_category)
-                const opt = ([v, l]: [string, string]) => <option key={v} value={v}>{l}</option>
-                return rest.length ? <><optgroup label="For your style">{first.map(opt)}</optgroup><optgroup label="More options">{rest.map(opt)}</optgroup></> : first.map(opt)
-              })()}
+              {category && subcategoriesFor(subcategoriesOf(category), profile.data?.style_category, item?.subcategory).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </Select>
           </Field>
-          <Field label="Primary colour" error={errors.primary_color?.message}>
-            <Select {...form.register('primary_color')}><option value="">Choose…</option>{COLOR_KEYS.map((c) => <option key={c} value={c}>{COLORS[c].label}</option>)}</Select>
+          <Field label="Primary colour" error={errors.primary_color?.message ?? errors.primary_color_hex?.message}>
+            <ShadeSelect value={primary} onChange={(s) => setShade('primary', s)} />
           </Field>
           <Field label="Secondary colour (optional)">
-            <Select {...form.register('secondary_color')}><option value="">None</option>{COLOR_KEYS.map((c) => <option key={c} value={c}>{COLORS[c].label}</option>)}</Select>
+            <ShadeSelect optional value={secondary} onChange={(s) => setShade('secondary', s)} />
           </Field>
         </div>
+        <ShadeSummary primary={primary} secondary={secondary} />
         <ChipGroup legend="Occasions" options={OCCASIONS} value={occasions} onChange={(v) => form.setValue('occasions', v)} />
         <ChipGroup legend="Seasons (leave empty for all-season)" options={SEASONS} value={seasons} onChange={(v) => form.setValue('seasons', v)} />
         <fieldset className="space-y-3 rounded-xl border border-border p-3">

@@ -1,4 +1,4 @@
-import { COLORS } from '@/constants/colors'
+import { primaryShade } from '@/utils/color'
 import { MANNEQUIN_BASE, MANNEQUIN_FRAME, SLOT_LAYER } from '@/constants/mannequin'
 import { signedUrl } from '@/services/storage.service'
 import type { Placement, WardrobeItem } from '@/types'
@@ -62,7 +62,7 @@ export async function renderMannequin(selection: SlotSelection, items: Map<strin
     const asset = item.mannequin_asset_url!
     if (asset.startsWith('builtin:')) {
       const img = await cached(asset, async () => `/mannequin/${asset.slice(8)}.png`)
-      return tint(img, COLORS[item.primary_color].hex)
+      return tint(img, primaryShade(item).hex)
     }
     return cached(`m:${asset}`, () => signedUrl('mannequin-assets', asset))
   }))

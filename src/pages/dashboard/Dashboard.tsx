@@ -28,7 +28,7 @@ function StylePrompt({ userId }: { userId: string }) {
   return (
     <Card className="mt-4" role="region" aria-label="Style category question">
       <h2 className="font-semibold">Which section should we show first?</h2>
-      <p className="mt-1 text-sm text-muted">Optional. This only puts matching options first in lists and suggestions. Nothing is hidden, and you can change it on your profile.</p>
+      <p className="mt-1 text-sm text-muted">Optional. Womenswear hides menswear clothing types, and Menswear hides womenswear ones, in lists and suggestions. Choose No preference to see everything. You can change it on your profile.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {STYLE_CATEGORIES.map(([v, l]) => <Button key={v} variant="outline" disabled={save.isPending} onClick={() => save.mutate(v)}>{l}</Button>)}
         <Button variant="ghost" onClick={() => { try { sessionStorage.setItem(DISMISS_KEY, '1') } catch { /* private mode */ } setHidden(true) }}>Not now</Button>

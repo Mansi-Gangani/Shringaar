@@ -73,6 +73,7 @@ Or paste each file into the **SQL Editor** and run them **in this order**, once 
 5. `supabase/migrations/20261203000005_style_category.sql`: optional style category on profiles
 6. `supabase/migrations/20261205000006_wardrobe_catalogue.sql`: expanded categories and sub-types (including Indian wear) and optional item details
 7. `supabase/migrations/20261205000007_signup_style_category.sql`: carries the optional style category from the Create account form into the profile
+8. `supabase/migrations/20261207000008_colour_names_and_analysis.sql`: exact colour shades (name and HEX) on wardrobe items, and skin depth and undertone on profiles
 
 ### 4. Storage buckets
 
@@ -135,8 +136,8 @@ Select Node 22 on the host. After the first deploy, add the live URL to Supabase
 |---|---|---|
 | `npm run typecheck` | TypeScript | Node |
 | `npm run lint` | ESLint | Node |
-| `npm test` | 30 unit tests: colour rules, recommendations, composition geometry, statistics, validation | Node |
-| `npm run test:db` | 52 checks of constraints, RLS, storage policies and RPCs | PostgreSQL 16, bash |
+| `npm test` | 43 unit tests: colour rules and names, colour analysis, recommendations, composition geometry, statistics, validation | Node |
+| `npm run test:db` | 59 checks of constraints, RLS, storage policies and RPCs | PostgreSQL 16, bash |
 | `npm run test:e2e` | 30 browser workflows at several screen sizes | PostgreSQL 16, bash, Playwright Chromium |
 | `npm run build` | Typecheck and production build | Node |
 
@@ -220,9 +221,13 @@ Combinations matching no rule are not suggested. Preferred colours and less-worn
 
 **Wardrobe catalogue.** Seven categories (Tops, Bottoms, One-Piece and Sets, Outerwear, Footwear, Ethnic / Indian Wear, Accessories) with over 170 sub-types, from saree, lehenga and sherwani to juttis and maang tikka. Each item can also carry optional details: type or cut, fabric, weave or craft (for example Patan Patola, Bandhani), fit, pattern and up to 8 style tags. The detail fields suggest options but accept any text, and search covers them. The lists live in `src/constants/wardrobe.ts` and `src/constants/catalogue.ts`. After adding a sub-type, regenerate the database rule with `node --experimental-strip-types scripts/generate-catalogue-sql.mjs`, put it in a new migration, and the unit test fails if the two ever differ. Built-in mannequin drawings exist only for the original sub-types; everything else shows in the wardrobe and flat-lay, and on the mannequin with your own transparent PNG.
 
-**Style category.** An optional question (on the Create account form; otherwise on the Dashboard, then Profile) with Womenswear, Menswear or No preference. It only lists matching subcategories first in the item form and filters, and ranks suggestions slightly lower when they use items from the other section. Nothing is hidden or blocked, and it can be left unanswered or changed any time.
+**Style category.** An optional question (on the Create account form; otherwise on the Dashboard, then Profile) with Womenswear, Menswear or No preference. Womenswear hides clothing types sold as menswear (for example sherwani, ties, tuxedos) and Menswear hides womenswear types (for example sarees, dresses, skirts, heels) from the item form, the wardrobe filters and suggestions. Shared types such as jeans or sneakers always show. Items you already added stay in your wardrobe and can still be edited, but suggestions leave them out. No preference, or no answer, shows everything. The type lists are `LEANS` in `src/constants/wardrobe.ts`.
 
-**Deleting.** Deleting a clothing item removes it from outfits and wear records; an existing outfit preview image keeps showing it until the outfit is saved again. Deleting an outfit removes its plans but keeps wear history.
+**Colour names and picker.** Every item stores its exact shade (name and HEX, for example "Burgundy" `#800020`). The 519 names come from the supplied colour guide (`src/constants/colorNames.ts`). On Add Clothing the colours found in the photo are listed with their names, and "Pick a spot on the photo" lets you tap any point to use that exact colour. The name is the closest shade in the guide. You can also choose from the full list. Behind the scenes each shade is also matched to one of the 20 base colours, which drive outfit matching, filters and statistics, so "Burgundy" counts as maroon. Colour reading happens in the browser and is not AI: it works best on a photo with the background removed, and it cannot read a photo the browser blocks from drawing.
+
+**Colour analysis.** `/app/colours` asks for a skin depth (8 swatches) and an undertone (warm, cool, neutral or olive, with a three-question helper), and can save both to the profile. From a fixed table it lists best clothing colours, neutrals, colours to use sparingly, and accessories (metals, stones, bag and shoe colours, frames). It rates the Pantone Colour of the Year 2027 (Aqua Splash) and the Spring/Summer 2027 trend colours against your palette and checks which of your tops, one-pieces, layers and accessories already suit you. The trend list is a fixed snapshot ("as of December 2026", `TRENDS` in `src/features/colour-analysis/analysis.ts`) and needs updating by hand; swatches use the closest shade in the colour guide, not official Pantone values. No photo of your face is used. This is a styling guideline, not a science.
+
+**Deleting.** Settings, or the Delete account card on Profile, removes your account after you type DELETE: files first, then every row through the `delete_own_account` function. Deleting a clothing item removes it from outfits and wear records; an existing outfit preview image keeps showing it until the outfit is saved again. Deleting an outfit removes its plans but keeps wear history.
 
 ## Known limitations
 
@@ -241,7 +246,7 @@ Combinations matching no rule are not suggested. Preferred colours and less-worn
 | "Setup required" | Fill in `.env` and restart the dev server |
 | "Email address not authorized" | See [Email delivery](#6-email-delivery-important) |
 | Email link says invalid or expired | Request a new one and open it in the same browser |
-| `relation … does not exist` | Apply all seven migrations in order |
+| `relation … does not exist` | Apply all eight migrations in order |
 | Images fail to upload | Check the four buckets and migration 4 |
 | Google sign-in error | Recheck the redirect URI and enable the provider |
 | 404 on refresh after deploying | Make sure `vercel.json` or `_redirects` was deployed |

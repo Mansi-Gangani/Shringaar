@@ -22,6 +22,10 @@ export const wardrobeItemSchema = z.object({
   subcategory: z.string().min(1, 'Choose a subcategory'),
   primary_color: z.enum(COLOR_KEYS as [string, ...string[]], { message: 'Choose a primary colour' }),
   secondary_color: z.string(),
+  primary_color_name: z.string().max(40),
+  primary_color_hex: z.string().regex(/^#[0-9a-f]{6}$/, 'Choose a primary colour'),
+  secondary_color_name: z.string().max(40),
+  secondary_color_hex: z.string().regex(/^(#[0-9a-f]{6})?$/),
   occasions: z.array(z.enum(OCCASIONS)),
   seasons: z.array(z.enum(SEASONS)),
   description: z.string().max(500, 'Keep the description under 500 characters'),
@@ -43,6 +47,10 @@ export const profileSchema = z.object({
   full_name: z.string().trim().min(1, 'Enter your name').max(80),
   preferred_style: z.string().max(300, 'Keep this under 300 characters'),
   style_category: z.enum(['', 'male', 'female', 'any']),
+})
+export const colourProfileSchema = z.object({
+  skin_tone: z.number().int().min(1).max(8),
+  undertone: z.enum(['warm', 'cool', 'neutral', 'olive']),
 })
 export const plannerSchema = z.object({
   outfit_id: z.string().min(1, 'Choose an outfit'),
