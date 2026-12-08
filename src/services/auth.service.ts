@@ -4,8 +4,8 @@ const redirect = (path: string) => `${window.location.origin}${path}`
 const check = <T extends { error: unknown }>(r: T): T => { if (r.error) throw r.error; return r }
 
 export const signIn = async (email: string, password: string) => { check(await supabase.auth.signInWithPassword({ email, password })) }
-export async function signUp(email: string, password: string, fullName: string): Promise<{ needsVerification: boolean }> {
-  const { data } = check(await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName }, emailRedirectTo: redirect('/verify-email') } }))
+export async function signUp(email: string, password: string, fullName: string, styleCategory = ''): Promise<{ needsVerification: boolean }> {
+  const { data } = check(await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName, ...(styleCategory ? { style_category: styleCategory } : {}) }, emailRedirectTo: redirect('/verify-email') } }))
   return { needsVerification: !data.session }
 }
 export const signInWithGoogle = async () => { check(await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirect('/app') } })) }

@@ -1,4 +1,4 @@
-import type { Category } from './wardrobe'
+import { roleOf, type Category } from './wardrobe'
 
 export const SLOTS = ['top', 'bottom', 'one_piece', 'outerwear', 'footwear', 'headwear', 'eyewear', 'neckwear', 'wrist', 'waist', 'bag'] as const
 export type Slot = (typeof SLOTS)[number]
@@ -16,12 +16,19 @@ export const MANNEQUIN_FRAME = { width: 600, height: 1200 } as const
 export const MANNEQUIN_BASE = '/mannequin/base/mannequin.png'
 
 export function slotFor(category: Category, subcategory: string): Slot {
-  if (category === 'tops') return 'top'
-  if (category === 'bottoms') return 'bottom'
-  if (category === 'one-piece') return 'one_piece'
-  if (category === 'outerwear') return 'outerwear'
-  if (category === 'footwear') return 'footwear'
-  const map: Record<string, Slot> = { bags: 'bag', watches: 'wrist', belts: 'waist', caps: 'headwear', jewelry: 'neckwear', sunglasses: 'eyewear' }
+  const role = roleOf(category, subcategory)
+  if (role === 'top') return 'top'
+  if (role === 'bottom') return 'bottom'
+  if (role === 'one-piece') return 'one_piece'
+  if (role === 'outerwear') return 'outerwear'
+  if (role === 'footwear') return 'footwear'
+  const map: Record<string, Slot> = {
+    bags: 'bag', wallets: 'bag', umbrellas: 'bag', watches: 'wrist', bracelets: 'wrist', bangles: 'wrist', kada: 'wrist', belts: 'waist', kamarbandh: 'waist',
+    caps: 'headwear', hats: 'headwear', turbans: 'headwear', topis: 'headwear', bandanas: 'headwear', headbands: 'headwear', 'hair-accessories': 'headwear', 'maang-tikka': 'headwear',
+    sunglasses: 'eyewear', eyeglasses: 'eyewear', jewelry: 'neckwear', necklaces: 'neckwear', mangalsutra: 'neckwear', scarves: 'neckwear', mufflers: 'neckwear', ties: 'neckwear',
+    'bow-ties': 'neckwear', dupatta: 'neckwear', blouse: 'top', earrings: 'neckwear', brooches: 'neckwear', 'pocket-squares': 'neckwear', 'nose-pins': 'neckwear', bindi: 'neckwear',
+    cufflinks: 'wrist', rings: 'wrist', bajuband: 'wrist', anklets: 'wrist', gloves: 'wrist', socks: 'wrist', handkerchiefs: 'bag',
+  }
   return map[subcategory] ?? 'bag'
 }
 

@@ -68,6 +68,34 @@
 
 @layer base {
   body { @apply bg-bg text-fg font-sans antialiased; }
+  /* Small pastel spots, light mode only. Fixed so they stay in view while scrolling. */
+  html:not(.dark) body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-repeat: no-repeat;
+    background-image:
+      radial-gradient(circle 7px at 6% 11%, #f6c4d4 60%, transparent 72%),
+      radial-gradient(circle 5px at 18% 28%, #d9d0f6 60%, transparent 72%),
+      radial-gradient(circle 9px at 31% 8%, #f8e0b4 60%, transparent 72%),
+      radial-gradient(circle 6px at 44% 19%, #c9e6d6 60%, transparent 72%),
+      radial-gradient(circle 5px at 57% 7%, #f6d4c4 60%, transparent 72%),
+      radial-gradient(circle 8px at 73% 15%, #c9def6 60%, transparent 72%),
+      radial-gradient(circle 6px at 88% 9%, #e7d0f0 60%, transparent 72%),
+      radial-gradient(circle 5px at 94% 24%, #f6c4d4 60%, transparent 72%),
+      radial-gradient(circle 7px at 11% 62%, #c9def6 60%, transparent 72%),
+      radial-gradient(circle 5px at 4% 84%, #f8e0b4 60%, transparent 72%),
+      radial-gradient(circle 8px at 27% 91%, #d9d0f6 60%, transparent 72%),
+      radial-gradient(circle 6px at 49% 86%, #cfead4 60%, transparent 72%),
+      radial-gradient(circle 5px at 63% 94%, #f6d4c4 60%, transparent 72%),
+      radial-gradient(circle 9px at 81% 78%, #f6c9dc 60%, transparent 72%),
+      radial-gradient(circle 6px at 93% 88%, #c9e6d6 60%, transparent 72%),
+      radial-gradient(circle 5px at 72% 46%, #e7d0f0 60%, transparent 72%),
+      radial-gradient(circle 7px at 86% 54%, #f8e0b4 60%, transparent 72%);
+  }
+  #root { position: relative; z-index: 1; }
   h1, h2, h3 { @apply tracking-tight; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   button:not(:disabled), select, summary, [role='button'] { cursor: pointer; }

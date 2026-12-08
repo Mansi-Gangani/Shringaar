@@ -48,6 +48,19 @@ select t.fails(format('select public.mark_outfit_worn(%L, current_date + 10)', :
 select t.fails('update public.wardrobe_items set times_worn = 99', 'client cannot write wear counts');
 select t.fails(format('insert into public.wear_logs (user_id,outfit_id,outfit_title,worn_date) values (auth.uid(),%L,''x'',current_date-1)', :'outfit_a'), 'wear logs only via RPC');
 select t.fails($q$insert into public.wardrobe_items (name,category,subcategory,primary_color,image_url) values ('x','tops','jeans','red','aaaaaaaa-0000-0000-0000-000000000001/x')$q$, 'category/subcategory mismatch rejected');
+select t.ok(t.rows($q$insert into public.wardrobe_items (name,category,subcategory,primary_color,image_url) values ('Silk Saree','ethnic','saree','maroon','aaaaaaaa-0000-0000-0000-000000000001/saree')$q$)=1, 'ethnic wear and Indian footwear are accepted');
+select t.ok(t.rows($q$insert into public.wardrobe_items (name,category,subcategory,primary_color,image_url) values ('Jutti','footwear','juttis','gold','aaaaaaaa-0000-0000-0000-000000000001/jutti')$q$)=1, 'juttis accepted as footwear');
+select t.ok(t.rows($q$insert into public.wardrobe_items (name,category,subcategory,primary_color,image_url,variant,craft,style_tags) values ('Patola Lehenga','ethnic','lehenga','red','aaaaaaaa-0000-0000-0000-000000000001/lehenga','A-line','Patan Patola',array['Bridal','Festive'])$q$)=1, 'optional item details saved');
+select t.fails($q$insert into public.wardrobe_items (name,category,subcategory,primary_color,image_url,style_tags) values ('x','tops','shirts','red','aaaaaaaa-0000-0000-0000-000000000001/x',array['a','b','c','d','e','f','g','h','i'])$q$, 'more than 8 style tags rejected');
+select t.fails($q$insert into public.wardrobe_items (name,category,subcategory,primary_color,image_url,craft) values ('x','tops','shirts','red','aaaaaaaa-0000-0000-0000-000000000001/x',repeat('z',61))$q$, 'overlong detail rejected');
+select t.ok(t.rows($q$insert into public.wardrobe_items (name,category,subcategory,primary_color,image_url,primary_color_name,primary_color_hex,secondary_color,secondary_color_name,secondary_color_hex) values ('Burgundy Kurta','ethnic','kurta','maroon','aaaaaaaa-0000-0000-0000-000000000001/kurta','Burgundy','#800020','gold','Old Gold','#cfb53b')$q$)=1, 'exact colour shades and names are saved');
+select t.fails($q$insert into public.wardrobe_items (name,category,subcategory,primary_color,image_url,primary_color_name) values ('x','tops','shirts','red','aaaaaaaa-0000-0000-0000-000000000001/x','Red')$q$, 'a shade name without its HEX is rejected');
+select t.fails($q$insert into public.wardrobe_items (name,category,subcategory,primary_color,image_url,primary_color_name,primary_color_hex) values ('x','tops','shirts','red','aaaaaaaa-0000-0000-0000-000000000001/x','Red','red')$q$, 'a malformed HEX is rejected');
+select t.fails($q$insert into public.wardrobe_items (name,category,subcategory,primary_color,image_url,secondary_color_name,secondary_color_hex) values ('x','tops','shirts','red','aaaaaaaa-0000-0000-0000-000000000001/x','Gold','#ffd700')$q$, 'a secondary shade without a secondary colour is rejected');
+select t.ok(t.rows($q$update public.profiles set skin_tone = 5, undertone = 'olive' where id = 'aaaaaaaa-0000-0000-0000-000000000001'$q$)=1, 'colour profile saved');
+select t.fails($q$update public.profiles set skin_tone = 9 where id = 'aaaaaaaa-0000-0000-0000-000000000001'$q$, 'skin depth outside 1-8 rejected');
+select t.fails($q$update public.profiles set undertone = 'green' where id = 'aaaaaaaa-0000-0000-0000-000000000001'$q$, 'unknown undertone rejected');
+select t.fails($q$insert into public.wardrobe_items (name,category,subcategory,primary_color,image_url) values ('x','ethnic','jeans','red','aaaaaaaa-0000-0000-0000-000000000001/x')$q$, 'ethnic category rejects other subcategories');
 select t.fails($q$insert into public.wardrobe_items (name,category,subcategory,primary_color,image_url) values ('x','tops','shirts','red','bbbbbbbb-0000-0000-0000-000000000002/x')$q$, 'image path in another user folder rejected');
 select t.fails($q$select public.save_outfit(null,'Empty','flatlay',null,'#FFFFFF',null,'[]')$q$, 'empty outfit rejected');
 insert into storage.objects (bucket_id,name) values ('wardrobe-images','aaaaaaaa-0000-0000-0000-000000000001/tee.webp');
@@ -82,9 +95,18 @@ set request.jwt.claims = '';
 select t.fails('select * from public.wardrobe_items', 'anonymous cannot read tables');
 select t.fails('select public.delete_own_account()', 'anonymous cannot call RPCs');
 
--- ---------- deletion behaviour ----------
+-- ---------- style category ----------
 set role authenticated;
 set request.jwt.claims = '{"sub":"aaaaaaaa-0000-0000-0000-000000000001"}';
+select t.ok((select style_category is null from public.profiles where id='aaaaaaaa-0000-0000-0000-000000000001'), 'style category starts unanswered');
+select t.ok(t.rows($q$update public.profiles set style_category='female' where id='aaaaaaaa-0000-0000-0000-000000000001'$q$)=1, 'user can set own style category');
+select t.ok(t.rows($q$update public.profiles set style_category=null where id='aaaaaaaa-0000-0000-0000-000000000001'$q$)=1, 'user can clear own style category');
+select t.fails($q$update public.profiles set style_category='robot' where id='aaaaaaaa-0000-0000-0000-000000000001'$q$, 'invalid style category rejected');
+set request.jwt.claims = '{"sub":"bbbbbbbb-0000-0000-0000-000000000002"}';
+select t.ok(t.rows($q$update public.profiles set style_category='male' where id='aaaaaaaa-0000-0000-0000-000000000001'$q$)=0, 'B cannot change A style category');
+set request.jwt.claims = '{"sub":"aaaaaaaa-0000-0000-0000-000000000001"}';
+
+-- ---------- deletion behaviour ----------
 delete from public.outfits;
 select t.ok((select count(*) from public.planner_entries)=0, 'deleting outfit removes its plans');
 select t.ok((select count(*) from public.wear_logs where outfit_id is null and outfit_title='Look A')=1, 'wear history survives outfit deletion');
@@ -93,4 +115,12 @@ select t.ok((select bool_and(times_worn=0) from public.wardrobe_items), 'removin
 select public.delete_own_account();
 reset role;
 select t.ok((select count(*) from public.profiles)=1 and (select count(*) from public.wardrobe_items)=0, 'account deletion cascades and spares others');
+-- sign-up metadata: valid style category is kept, anything else is ignored
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('cccccccc-0000-0000-0000-000000000003', 'c@example.com', '{"full_name":"Cy","style_category":"female"}'),
+  ('dddddddd-0000-0000-0000-000000000004', 'd@example.com', '{"full_name":"Di","style_category":"hacker"}');
+select t.ok((select style_category from public.profiles where id='cccccccc-0000-0000-0000-000000000003')='female', 'sign-up style category reaches the profile');
+select t.ok((select style_category from public.profiles where id='dddddddd-0000-0000-0000-000000000004') is null, 'invalid sign-up style category is ignored');
+delete from auth.users where id in ('cccccccc-0000-0000-0000-000000000003','dddddddd-0000-0000-0000-000000000004');
 select count(*) || ' database checks passed' as result from t.results;

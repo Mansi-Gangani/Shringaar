@@ -37,7 +37,8 @@ export function Landing() {
           <p className="mt-4 max-w-lg text-lg text-muted">Organize your closet, create effortless outfits, and discover new ways to express your personal style — all in one place.</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button asChild><Link to="/register">Get Started <ArrowRight /></Link></Button>
-            <Button asChild variant="outline"><a href="#features">Explore Features</a></Button>
+            <Button asChild variant="outline"><Link to="/explore">Take a look around</Link></Button>
+            <Button asChild variant="ghost"><a href="#features">Explore Features</a></Button>
           </div>
         </div>
         <Preview />

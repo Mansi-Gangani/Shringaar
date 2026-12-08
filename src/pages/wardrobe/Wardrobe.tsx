@@ -6,8 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Field, Input, Select } from '@/components/ui/field'
 import { ItemCard } from '@/components/wardrobe/ItemCard'
 import { COLORS, COLOR_KEYS } from '@/constants/colors'
-import { CATEGORIES, CATEGORY_KEYS, OCCASIONS, SEASONS, subcategoriesOf, titleCase } from '@/constants/wardrobe'
-import { useItemPages } from '@/hooks/queries'
+import { CATEGORIES, CATEGORY_KEYS, OCCASIONS, SEASONS, subcategoriesFor, subcategoriesOf, titleCase } from '@/constants/wardrobe'
+import { useItemPages, useProfile } from '@/hooks/queries'
 import type { WardrobeFilters } from '@/services/wardrobe.service'
 import { DEFAULT_FILTERS, useWardrobeUi } from '@/store/wardrobe.store'
 import { cn } from '@/utils/cn'
@@ -20,6 +20,7 @@ export function Wardrobe() {
     const t = setTimeout(() => search !== useWardrobeUi.getState().filters.search && setFilters({ search }), 300)
     return () => clearTimeout(t)
   }, [search, setFilters])
+  const profile = useProfile()
   const query = useItemPages(filters)
   const items = query.data?.pages.flatMap((p) => p.items) ?? []
   const total = query.data?.pages[0]?.total ?? 0
@@ -42,7 +43,7 @@ export function Wardrobe() {
         <div className="flex flex-wrap gap-2">
           <div className="relative min-w-52 flex-1">
             <Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted" aria-hidden />
-            <Input type="search" aria-label="Search wardrobe" placeholder="Search by name or description" className="pl-9" value={search} maxLength={80} onChange={(e) => setSearch(e.target.value)} />
+            <Input type="search" aria-label="Search wardrobe" placeholder="Search by name, colour or description" className="pl-9" value={search} maxLength={80} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <Select aria-label="Sort by" className="w-auto" value={filters.sort} onChange={(e) => setFilters({ sort: e.target.value as WardrobeFilters['sort'] })}>
             <option value="newest">Recently added</option><option value="oldest">Oldest first</option>
@@ -58,7 +59,7 @@ export function Wardrobe() {
         {open && (
           <div id="filters" className="grid grid-cols-2 gap-3 rounded-2xl border border-border bg-card p-4 md:grid-cols-5">
             {select('Category', 'category', CATEGORY_KEYS.map((c) => [c, CATEGORIES[c].label]))}
-            {select('Subcategory', 'subcategory', filters.category ? subcategoriesOf(filters.category) : [], !filters.category)}
+            {select('Subcategory', 'subcategory', filters.category ? subcategoriesFor(subcategoriesOf(filters.category), profile.data?.style_category, filters.subcategory) : [], !filters.category)}
             {select('Colour', 'color', COLOR_KEYS.map((c) => [c, COLORS[c].label]))}
             {select('Occasion', 'occasion', OCCASIONS.map((o) => [o, titleCase(o)]))}
             {select('Season', 'season', SEASONS.map((s) => [s, titleCase(s)]))}

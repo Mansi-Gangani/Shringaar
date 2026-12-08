@@ -1,6 +1,7 @@
 /* Pure composition logic. All geometry is normalised to the canvas, so a saved outfit
    keeps its layout on any screen size. */
 import { SLOT_LAYER, slotFor, type Slot } from '@/constants/mannequin'
+import { roleOf, type Role } from '@/constants/wardrobe'
 import type { Placement, WardrobeItem } from '@/types'
 
 export const CANVAS_RATIO = 5 / 4 // height / width
@@ -56,12 +57,12 @@ export const placementsToSelection = (items: Placement[]): SlotSelection =>
 
 /** Starting layout for suggestions saved without opening the editor. */
 export function autoLayout(items: WardrobeItem[]): Placement[] {
-  const spots: Record<WardrobeItem['category'], [number, number, number]> = {
-    outerwear: [0.73, 0.27, 0.42], tops: [0.32, 0.27, 0.46], bottoms: [0.36, 0.69, 0.42],
-    'one-piece': [0.35, 0.46, 0.55], footwear: [0.74, 0.77, 0.36], accessories: [0.76, 0.54, 0.26],
+  const spots: Record<Role, [number, number, number]> = {
+    outerwear: [0.73, 0.27, 0.42], top: [0.32, 0.27, 0.46], bottom: [0.36, 0.69, 0.42],
+    'one-piece': [0.35, 0.46, 0.55], footwear: [0.74, 0.77, 0.36], accessory: [0.76, 0.54, 0.26],
   }
   return reindex(items.map((i) => {
-    const [position_x, position_y, scale] = spots[i.category]
+    const [position_x, position_y, scale] = spots[roleOf(i.category, i.subcategory)]
     return { wardrobe_item_id: i.id, slot: null, position_x, position_y, scale, rotation: 0, z_index: 0 }
   }))
 }

@@ -4,7 +4,7 @@ import { PAGE_SIZE, type Category, type Occasion, type Season } from '@/constant
 import type { ColorKey } from '@/constants/colors'
 import type { WardrobeItem } from '@/types'
 
-export type WardrobeSort = 'newest' | 'oldest' | 'most-worn' | 'least-worn' | 'name'
+type WardrobeSort = 'newest' | 'oldest' | 'most-worn' | 'least-worn' | 'name'
 export interface WardrobeFilters {
   search: string; category: Category | ''; subcategory: string; color: ColorKey | ''
   occasion: Occasion | ''; season: Season | ''; sort: WardrobeSort
@@ -12,7 +12,7 @@ export interface WardrobeFilters {
 export type WardrobeInput = Omit<WardrobeItem, 'id' | 'user_id' | 'times_worn' | 'created_at' | 'updated_at'>
 
 /** Quotes a user's search term so it is safe inside a PostgREST `or` filter. */
-export function likeTerm(term: string): string {
+function likeTerm(term: string): string {
   // `%`, `_` and `\` are matched literally; PostgREST treats `*` as `%`, so it becomes `_`.
   const literal = term.trim().replace(/[\\%_]/g, (c) => `\\${c}`).replace(/\*/g, '_')
   return `"%${literal.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}%"`
@@ -20,7 +20,7 @@ export function likeTerm(term: string): string {
 
 export async function listItems(f: WardrobeFilters, page: number): Promise<{ items: WardrobeItem[]; total: number }> {
   let q = supabase.from('wardrobe_items').select('*', { count: 'exact' })
-  if (f.search.trim()) { const t = likeTerm(f.search); q = q.or(`name.ilike.${t},description.ilike.${t}`) }
+  if (f.search.trim()) { const t = likeTerm(f.search); q = q.or(['name', 'description', 'variant', 'fabric', 'craft', 'pattern', 'primary_color_name', 'secondary_color_name'].map((c) => `${c}.ilike.${t}`).join(',')) }
   if (f.category) q = q.eq('category', f.category)
   if (f.subcategory) q = q.eq('subcategory', f.subcategory)
   if (f.color) q = q.or(`primary_color.eq.${f.color},secondary_color.eq.${f.color}`)

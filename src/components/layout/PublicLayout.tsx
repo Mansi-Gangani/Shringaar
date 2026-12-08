@@ -6,7 +6,7 @@ import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/store/auth.store'
 
-const LINKS = [['/features', 'Features'], ['/how-it-works', 'How It Works'], ['/about', 'About'], ['/contact', 'Contact']]
+const LINKS = [['/explore', 'Explore'], ['/features', 'Features'], ['/how-it-works', 'How It Works'], ['/about', 'About'], ['/contact', 'Contact']]
 
 export function PublicLayout() {
   const signedIn = useAuth((s) => !!s.session)

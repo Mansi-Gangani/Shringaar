@@ -20,6 +20,7 @@ export const router = createBrowserRouter([
     children: [
       { element: <PublicLayout />, children: [
         { path: '/', element: page(() => import('@/pages/public/Landing'), 'Landing') },
+        { path: '/explore', element: page(() => import('@/pages/public/Explore'), 'Explore') },
         { path: '/about', element: page(pub, 'About') },
         { path: '/features', element: page(pub, 'Features') },
         { path: '/how-it-works', element: page(pub, 'HowItWorks') },
@@ -52,6 +53,7 @@ export const router = createBrowserRouter([
           { path: 'outfits/:id/edit', element: page(() => import('@/pages/outfits/EditOutfit'), 'EditOutfit') },
           { path: 'planner', element: page(() => import('@/pages/planner/Planner'), 'Planner') },
           { path: 'recommendations', element: page(() => import('@/pages/recommendations/Recommendations'), 'Recommendations') },
+          { path: 'colours', element: page(() => import('@/pages/colour/ColourAnalysis'), 'ColourAnalysis') },
           { path: 'statistics', element: page(() => import('@/pages/statistics/Statistics'), 'Statistics') },
           { path: 'profile', element: page(() => import('@/pages/profile/ProfilePage'), 'ProfilePage') },
           { path: 'settings', element: page(() => import('@/pages/profile/SettingsPage'), 'SettingsPage') },

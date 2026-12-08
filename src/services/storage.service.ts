@@ -3,7 +3,7 @@ import { supabaseKey, supabaseUrl } from './supabase/config'
 import { extensionFor } from '@/utils/image'
 
 export type Bucket = 'wardrobe-images' | 'mannequin-assets' | 'outfit-previews' | 'profile-avatars'
-export const BUCKETS: Bucket[] = ['wardrobe-images', 'mannequin-assets', 'outfit-previews', 'profile-avatars']
+const BUCKETS: Bucket[] = ['wardrobe-images', 'mannequin-assets', 'outfit-previews', 'profile-avatars']
 const SIGNED_SECONDS = 3600
 
 /** Uploads to `<userId>/<uuid>.<ext>` with real progress (the SDK upload does not report it). */

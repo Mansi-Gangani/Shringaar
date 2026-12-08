@@ -1,5 +1,5 @@
 import { colorInfo, type ColorKey } from '@/constants/colors'
-import type { Occasion, Season } from '@/constants/wardrobe'
+import { fitsStyle, roleOf, type Occasion, type Role, type Season } from '@/constants/wardrobe'
 import type { WardrobeItem } from '@/types'
 
 /* Rule-based outfit suggestions. No AI service is involved.
@@ -16,7 +16,7 @@ import type { WardrobeItem } from '@/types'
 export const SCHEMES = ['neutral', 'monochromatic', 'analogous', 'complementary', 'warm', 'cool'] as const
 export type Scheme = (typeof SCHEMES)[number]
 
-export const hueDistance = (a: number, b: number) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d }
+const hueDistance = (a: number, b: number) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d }
 
 export function matchingSchemes(colors: ColorKey[]): Scheme[] {
   if (!colors.length) return []
@@ -38,14 +38,14 @@ export function matchingSchemes(colors: ColorKey[]): Scheme[] {
 
 export interface RecommendationRequest {
   occasion: Occasion | ''; season: Season | ''; scheme: Scheme | ''
-  preferredColors?: ColorKey[]; count?: number; random?: () => number
+  preferredColors?: ColorKey[]; styleCategory?: 'male' | 'female' | 'any' | null; count?: number; random?: () => number
 }
 export interface Recommendation { key: string; items: WardrobeItem[]; scheme: Scheme; explanation: string; score: number }
 export interface RecommendationResult { suggestions: Recommendation[]; reason: string | null }
 
 /** Occasion must be tagged on the item. An item with no season tags counts as all-season. */
-export const eligibleItems = (items: WardrobeItem[], occasion: Occasion | '', season: Season | '') =>
-  items.filter((i) => (!occasion || i.occasions.includes(occasion)) && (!season || i.seasons.length === 0 || i.seasons.includes(season)))
+const eligibleItems = (items: WardrobeItem[], occasion: Occasion | '', season: Season | '', style: RecommendationRequest['styleCategory']) =>
+  items.filter((i) => (!occasion || i.occasions.includes(occasion)) && (!season || i.seasons.length === 0 || i.seasons.includes(season)) && fitsStyle(i.subcategory, style))
 
 const SCHEME_TEXT: Record<Scheme, string> = {
   neutral: 'An all-neutral palette that is easy to wear',
@@ -64,10 +64,10 @@ function shuffle<T>(a: T[], random: () => number): T[] {
 
 export function recommend(wardrobe: WardrobeItem[], req: RecommendationRequest): RecommendationResult {
   const random = req.random ?? Math.random
-  const pool = eligibleItems(wardrobe, req.occasion, req.season)
-  const of = (c: WardrobeItem['category']) => shuffle(pool.filter((i) => i.category === c), random)
-  const tops = of('tops'), bottoms = of('bottoms'), onePiece = of('one-piece'), shoes = of('footwear')
-  const layers = of('outerwear'), extras = of('accessories')
+  const pool = eligibleItems(wardrobe, req.occasion, req.season, req.styleCategory)
+  const of = (r: Role) => shuffle(pool.filter((i) => roleOf(i.category, i.subcategory) === r), random)
+  const tops = of('top'), bottoms = of('bottom'), onePiece = of('one-piece'), shoes = of('footwear')
+  const layers = of('outerwear'), extras = of('accessory')
 
   const context = [req.occasion && `tagged “${req.occasion}”`, req.season && `suited to ${req.season}`].filter(Boolean).join(' and ')
   const missing: string[] = []
@@ -137,4 +137,26 @@ export function recommend(wardrobe: WardrobeItem[], req: RecommendationRequest):
   for (const r of scored) if (chosen.length < count && !used.has(r.items[0].id)) { chosen.push(r); used.add(r.items[0].id) }
   for (const r of scored) if (chosen.length < count && !chosen.includes(r)) chosen.push(r)
   return { suggestions: chosen, reason: null }
+}
+
+export interface DayPlan { date: string; occasion: Occasion | ''; suggestion: Recommendation | null; reason: string | null }
+/**
+ * Picks one outfit per day. Each day takes the best-scoring suggestion that reuses the fewest
+ * pieces already chosen earlier in the week, so a varied wardrobe gives a varied week and a small
+ * one still gets a plan. Occasions are cycled through when several are given.
+ */
+export function planWeek(
+  wardrobe: WardrobeItem[],
+  req: { dates: string[]; occasions: (Occasion | '')[]; season: Season | ''; preferredColors?: ColorKey[]; styleCategory?: RecommendationRequest['styleCategory']; random?: () => number },
+): DayPlan[] {
+  const used = new Map<string, number>()
+  const occasions = req.occasions.length ? req.occasions : ['' as const]
+  return req.dates.map((date, n) => {
+    const occasion = occasions[n % occasions.length]
+    const { suggestions, reason } = recommend(wardrobe, { occasion, season: req.season, scheme: '', preferredColors: req.preferredColors, styleCategory: req.styleCategory, count: 12, random: req.random })
+    const overlap = (r: Recommendation) => r.items.reduce((sum, i) => sum + (used.get(i.id) ?? 0), 0)
+    const best = [...suggestions].sort((a, b) => overlap(a) - overlap(b) || b.score - a.score)[0] ?? null
+    best?.items.forEach((i) => used.set(i.id, (used.get(i.id) ?? 0) + 1))
+    return { date, occasion, suggestion: best, reason: best ? null : reason }
+  })
 }

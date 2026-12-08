@@ -19,7 +19,7 @@ function DayCard({ day, entry, outfit, worn, onEdit }: { day: string; entry?: Pl
   const wear = useAction(() => markWorn(entry!.outfit_id, day), { success: 'Marked as worn', refresh: ['wear', 'items'] })
   const today = todayISO()
   return (
-    <Card className={cn('flex flex-col gap-3 !p-3', day === today && 'border-accent ring-1 ring-accent')} data-day={day}>
+    <Card className={cn('flex min-w-0 flex-col gap-3 !p-3', day === today && 'border-accent ring-1 ring-accent')} data-day={day}>
       <h2 className="flex items-baseline justify-between text-sm font-semibold"><span>{formatDate(day, { weekday: 'long' })}</span><span className="font-normal text-muted">{formatDate(day, { day: 'numeric', month: 'short' })}</span></h2>
       {entry && outfit ? (
         <>
