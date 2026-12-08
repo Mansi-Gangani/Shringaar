@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Camera } from 'lucide-react'
+import { Link } from 'react-router'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -54,7 +55,7 @@ function Forms({ profile, prefs }: { profile: Profile; prefs: UserPreferences })
               {STYLE_CATEGORIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </Select>
           </Field>
-          <p className="-mt-2 text-xs text-muted">Only used to list matching options first. Nothing is ever hidden, and you can change this any time.</p>
+          <p className="-mt-2 text-xs text-muted">Clothing types sold for the other section are hidden from lists and suggestions. Items you already added stay in your wardrobe. Choose No preference to see everything.</p>
           <Button type="submit" loading={saveProfile.isPending}>Save profile</Button>
         </form>
       </Card>
@@ -64,6 +65,16 @@ function Forms({ profile, prefs }: { profile: Profile; prefs: UserPreferences })
         <ChipGroup legend="Preferred occasions" options={OCCASIONS} value={occasions} onChange={setOccasions} />
         <p className="text-xs text-muted">Suggestions favour your preferred colours.</p>
         <Button loading={savePrefs.isPending} onClick={() => savePrefs.mutate(undefined)}>Save preferences</Button>
+      </Card>
+      <Card className="space-y-2">
+        <h2 className="font-semibold">Colour analysis</h2>
+        <p className="text-sm text-muted">{profile.skin_tone && profile.undertone ? 'Your colour profile is saved.' : 'Find the colours and accessories that suit your complexion.'}</p>
+        <Button asChild variant="outline"><Link to="/app/colours">Open Colour Analysis</Link></Button>
+      </Card>
+      <Card className="space-y-2 border-error/40">
+        <h2 className="font-semibold text-error">Delete account</h2>
+        <p className="text-sm text-muted">Permanently removes your profile, wardrobe, outfits, plans, history and images.</p>
+        <Button asChild variant="outline"><Link to="/app/settings">Go to delete account</Link></Button>
       </Card>
     </div>
   )

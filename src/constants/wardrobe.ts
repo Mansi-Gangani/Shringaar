@@ -57,7 +57,7 @@ export function roleOf(category: Category, subcategory: string): Role {
   return category
 }
 
-/** Optional personal setting that only changes ordering; nothing is ever hidden because of it. */
+/** Optional personal setting. Womenswear hides clothing types sold as menswear, and the other way round. */
 export const STYLE_CATEGORIES = [['female', 'Womenswear'], ['male', 'Menswear'], ['any', 'No preference']] as const
 /** Subcategories that are traditionally sold in one section. Everything else is shared. */
 const LEANS: Record<string, 'male' | 'female'> = {
@@ -75,13 +75,15 @@ const LEANS: Record<string, 'male' | 'female'> = {
   tuxedos: 'male', 'two-piece-suits': 'male', 'three-piece-suits': 'male', ties: 'male', 'bow-ties': 'male', 'pocket-squares': 'male', cufflinks: 'male',
   sherwani: 'male', 'bandhgala-suit': 'male', achkan: 'male', 'nehru-jacket': 'male', dhoti: 'male', pathani: 'male', kurta: 'male', lungi: 'male', mundu: 'male', 'bermuda-shorts': 'male',
 }
-export const leaning = (subcategory: string) => LEANS[subcategory]
-/** Puts subcategories that match the chosen section first. Returns [suggested, others]; with no preference, all are "suggested". */
-export function splitSubcategories(entries: [string, string][], style: 'male' | 'female' | 'any' | null | undefined): [[string, string][], [string, string][]] {
-  if (style !== 'male' && style !== 'female') return [entries, []]
-  const other = style === 'male' ? 'female' : 'male'
-  return [entries.filter(([v]) => LEANS[v] !== other), entries.filter(([v]) => LEANS[v] === other)]
+/** True when a clothing type is shown to this style category. Shared types, "No preference" and no choice all show everything. */
+export function fitsStyle(subcategory: string, style: 'male' | 'female' | 'any' | null | undefined): boolean {
+  if (style !== 'male' && style !== 'female') return true
+  const l = LEANS[subcategory]
+  return !l || l === style
 }
+/** Keeps only the clothing types that suit the chosen section. `keep` stays listed so an item saved earlier can still be edited. */
+export const subcategoriesFor = (entries: [string, string][], style: 'male' | 'female' | 'any' | null | undefined, keep?: string): [string, string][] =>
+  entries.filter(([v]) => v === keep || fitsStyle(v, style))
 
 export const OCCASIONS = ['casual', 'formal', 'office', 'party', 'travel', 'college', 'festive', 'sports', 'everyday'] as const
 export type Occasion = (typeof OCCASIONS)[number]

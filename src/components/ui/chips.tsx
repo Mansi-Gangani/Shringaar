@@ -21,9 +21,11 @@ export function ChipGroup<T extends string>({ legend, options, value, onChange }
     </fieldset>
   )
 }
-export const Swatch = ({ color, className }: { color: ColorKey; className?: string }) => (
-  <span className={cn('inline-block size-4 rounded-full border border-black/20 dark:border-white/30', className)} style={{ background: COLORS[color].hex }} role="img" aria-label={COLORS[color].label} title={COLORS[color].label} />
-)
+/** A colour dot. Pass `color` for a base colour, or `hex` and `name` for an exact shade. */
+export const Swatch = ({ color, hex, name, className }: { color?: ColorKey; hex?: string; name?: string; className?: string }) => {
+  const label = name ?? (color ? COLORS[color].label : 'Colour')
+  return <span className={cn('inline-block size-4 shrink-0 rounded-full border border-black/20 dark:border-white/30', className)} style={{ background: hex ?? (color ? COLORS[color].hex : '#999') }} role="img" aria-label={label} title={label} />
+}
 export function ColorMultiPicker({ legend, value, onChange }: { legend: string; value: ColorKey[]; onChange: (v: ColorKey[]) => void }) {
   return (
     <fieldset>
